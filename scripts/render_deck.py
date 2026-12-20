@@ -75,6 +75,7 @@ def main() -> None:
     parser.add_argument("pptx", type=Path, help="Input PPTX path")
     parser.add_argument("--out-dir", required=True, type=Path, help="Output PNG directory")
     parser.add_argument("--pdf", type=Path, default=None, help="Optional output review PDF path")
+    parser.add_argument("--contact-sheet", type=Path, default=None, help="Optional output visual-audit contact sheet PNG")
     parser.add_argument("--dpi", type=int, default=150, help="Raster DPI for PNG previews (default 150)")
     parser.add_argument("--title", default=None, help="Optional review PDF title")
     parser.add_argument("--clean", action="store_true", help="Clean --out-dir before rendering")
@@ -132,6 +133,13 @@ def main() -> None:
             if args.title:
                 py_cmd.extend(["--title", args.title])
             subprocess.run(py_cmd, check=True)
+
+        if args.contact_sheet:
+            cs_script = Path(__file__).resolve().parent / "make_contact_sheet.py"
+            cs_cmd = [sys.executable, str(cs_script), "--slides-dir", str(args.out_dir), "--output", str(args.contact_sheet)]
+            if args.title:
+                cs_cmd.extend(["--title", args.title])
+            subprocess.run(cs_cmd, check=True)
 
 
 if __name__ == "__main__":

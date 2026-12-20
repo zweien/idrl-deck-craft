@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0",
+  "orgShort": "IDRL",
+  "orgName": "智能设计与鲁棒学习",
+  "orgNameEn": "Intelligent Design and Robust Learning",
+  "defaultFooter": "IDRL · 智能设计与鲁棒学习  |  工作汇报",
+  "font": "Microsoft YaHei",
+  "tokensFile": "tokens.json",
+  "blankTemplate": "blank-idrl-16x9.pptx",
+  "logoLight": "lockup-idrl.png",
+  "logoDark": "lockup-idrl-reverse.png",
+  "watermark": "symbol-watermark-13pct.png"
+}

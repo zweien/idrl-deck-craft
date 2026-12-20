@@ -9,7 +9,9 @@
 ## 核心能力
 
 - **全流程 7 阶段方法论**（`SKILL.md`）：事实核验摸底 → 7 幕面向领导的叙事骨架 → 原生 VI 绘制 → 视频嵌入与无损增量合并 → 程序+视觉双门禁验收 → 讲稿与备注同步 → 可选交付。
-- **纯开源跨平台绘图套件**（`scripts/idrl_slide_kit.py`）：基于 `python-pptx` + `Pillow`，内置 `1280×720` 网格、微软雅黑全字集（`latin/ea/cs`）、单行 `<a:lnSpc>` 防下沉保护、以及 OOXML 原生 `<asvg:svgBlip>` 矢量 SVG 嵌入（无需 `cairosvg` 等 C 库）；如环境装有 `@oai/artifact-tool`，亦保留 `scripts/idrl-slide-kit.mjs` 快速路径。
+- **纯开源跨平台绘图引擎（v1.2 一等公民）**（`scripts/idrl_slide_kit.py`）：基于 `python-pptx` + `Pillow`，提供 **6 类声明式高阶页型函数**（告别手算像素坐标）、**原生可编辑 PowerPoint 表格（`add_vi_table`）与数据图表（`add_vi_bar_chart` / `add_vi_line_chart`）**、**生成期文字溢出预检（`[OVERFLOW WARN]` / `auto_fit`）**、微软雅黑全字集、单行 `<a:lnSpc>` 防下沉保护，以及 **SVG 矢量 + 128px 着色 PNG 掩码双兼容图标**（同时兼容 PowerPoint 2016–365、老版/新版 WPS 与 LibreOffice，无需 `cairosvg`）。
+- **旧 PPT 一键拆解翻新与备注双向同步**：`ingest_pptx.py` 一键提取任意旧 PPT 的大纲 Markdown、JSON 清单、表格、备注与带分辨率标注的媒体/视频；`sync_notes.py` 以 Markdown 讲稿为唯一权威源，一键双向比对/写回 PPT 演讲者备注；`search_icons.py` 轻量中英文检索离线图标，节省 Agent 上下文；`make_contact_sheet.py` 一键生成全套带页号视觉验收拼图总览板。
+- **自动化回归测试与 CI**：内置 `tests/test_skill_suite.py`（`unittest` 零额外依赖）与 `.github/workflows/ci.yml`，每次提交自动验证 6 页全功能示例、OOXML 体检、旧稿拆解、备注同步、增量合并与离线包构建。
 - **187 枚离线矢量图标与常用生态 Logo**（`assets/icons/` & `assets/logos/`）：
   - 空天与无人装备（20）：战斗机、隐身轰炸机、无人机、导弹/发射车/蜂群、火箭、卫星星座等；
   - 海陆装备与感知指挥（20）：航母、驱逐舰、潜艇/UUV、坦克、防空/激光炮塔、雷达、瞄准等；
@@ -88,16 +90,25 @@ pip install -r ~/.agents/skills/idrl-deck-craft/requirements.txt
 
 更多内网离线组件（LibreOffice、Poppler、FFmpeg、Linux 微软雅黑字体）说明见 [DEPENDENCIES.md](./DEPENDENCIES.md)。
 
-### 3. 运行纯开源示例并执行体检
+### 3. 运行 6 页全功能验收示例、体检与自动化测试
 
 ```bash
-python examples/sample_impact_slide.py ./demo.pptx
-python scripts/audit_deck.py ./demo.pptx --expected-slides 1 --require-font "Microsoft YaHei"
+# 运行完整回归测试套件
+python -m unittest discover -s tests -v
+
+# 生成 6 页全功能验收稿（含声明式页型、原生柱状/折线图与原生表格）
+python examples/sample_showcase_deck.py ./showcase.pptx
+python scripts/audit_deck.py ./showcase.pptx --expected-slides 6 --require-font "Microsoft YaHei"
+
+# 轻量检索离线图标 / 拆解旧 PPT / 同步演讲者备注
+python scripts/search_icons.py --query "导弹 卫星 量子" --limit 6
+python scripts/ingest_pptx.py ./old-deck.pptx --out-dir ./ingested
+python scripts/sync_notes.py ./showcase.pptx --script ./script.md --diff
 ```
 
 ### 4. 其他团队换肤复用
 
-只需替换 `assets/tokens.json` 中的品牌色值，以及 `assets/lockup-idrl.png`、`assets/lockup-idrl-reverse.png` 两张 Logo，即可直接复用整套 187 枚离线图标、10 套流程架构模板与全套校验脚本。
+只需修改 `assets/brand.json`（团队名、默认页脚、Logo 文件名）与 `assets/tokens.json`（品牌色值），即可直接复用整套 187 枚双兼容离线图标、声明式页型引擎与全套验收工具链。
 
 ---
 
