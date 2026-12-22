@@ -170,6 +170,51 @@ class IdlDeckCraftSuite(unittest.TestCase):
             html_file = Path(tmp) / "IDRL-离线图标速查器.html"
             self.assertTrue(html_file.is_file() and html_file.stat().st_size > 100_000, res.stdout)
 
+    def test_06_logo_enforcement_and_font_floor_guardrails(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="idrl_guard_") as tmp:
+            tmp_dir = Path(tmp)
+
+            # A) Missing logo on P01 must FAIL audit_deck
+            prs_no_logo = kit.open_blank_deck()
+            s_no_logo = kit.add_blank_slide(prs_no_logo)
+            kit.text(s_no_logo, "缺少品牌 Logo 的封面测试", 64, 120, 900, 50, size=kit.TYPE["title"], bold=True)
+            p_no_logo = tmp_dir / "no-logo.pptx"
+            kit.save_deck(prs_no_logo, p_no_logo)
+            self.assertEqual(
+                audit_deck.audit_pptx(str(p_no_logo), 1, [], [], "Microsoft YaHei", None, False, True),
+                1,
+                "Audit must FAIL when cover/slide is missing top-left brand logo",
+            )
+
+            # B) Microscopic text (8pt via raw bypass) must FAIL audit_deck
+            prs_tiny = kit.open_blank_deck()
+            s_tiny = kit.add_blank_slide(prs_tiny)
+            kit.add_brand_logo(s_tiny, dark=False)
+            kit.text(s_tiny, "这是一段过小的八号字测试内容", 64, 200, 600, 40, size_pt=8.0, allow_small=True)
+            p_tiny = tmp_dir / "tiny-font.pptx"
+            kit.save_deck(prs_tiny, p_tiny)
+            self.assertEqual(
+                audit_deck.audit_pptx(str(p_tiny), 1, [], [], "Microsoft YaHei", None, False, True),
+                1,
+                "Audit must FAIL when slide contains microscopic <10pt text",
+            )
+
+            # C) kit.text() auto-floors tiny size=10 up to 14px (10.5pt), size_pt=14 sets 14pt, and with logo PASSES
+            prs_ok = kit.open_blank_deck()
+            s_ok = kit.add_blank_slide(prs_ok)
+            kit.add_brand_logo(s_ok, dark=True)
+            tb_clamped = kit.text(s_ok, "自动兜底防过小字号测试", 64, 200, 600, 40, size=10.0)
+            tb_direct_pt = kit.text(s_ok, "直接按 PowerPoint pt 传参测试", 64, 260, 600, 40, size_pt=14.0)
+            self.assertGreaterEqual(tb_clamped.text_frame.paragraphs[0].runs[0].font.size.pt, 10.4)
+            self.assertAlmostEqual(tb_direct_pt.text_frame.paragraphs[0].runs[0].font.size.pt, 14.0, places=1)
+            p_ok = tmp_dir / "ok-guardrail.pptx"
+            kit.save_deck(prs_ok, p_ok)
+            self.assertEqual(
+                audit_deck.audit_pptx(str(p_ok), 1, [], [], "Microsoft YaHei", None, False, True),
+                0,
+                "Slide with brand logo and floored readable fonts must PASS audit_deck",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

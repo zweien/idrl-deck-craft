@@ -1,9 +1,11 @@
-"""Zero-dependency OOXML, media, typography, placeholder, and consistency auditor for IDRL PPTX decks.
+"""Zero-dependency OOXML, media, typography, brand-logo, placeholder, and consistency auditor for IDRL PPTX decks.
 
 Checks performed:
 - XML well-formedness across every .xml and .rels entry in the archive
 - Broken relationship targets (verifies every internal slide rel target exists in the ZIP)
 - Slide count, 'NN / TOTAL' page stamps, and zero raw repository URLs on visible slides
+- Top-left brand logo presence on Cover (P01) and EVERY slide (--no-logo-check to opt out)
+- Minimum readable font size & median body font size gates (--min-font-pt, --min-median-body-pt)
 - Embedded MP4 invariants: hlinkClick BEFORE extLst, videoFile, p14:media, timing, ZIP_STORED, mp4 MIME
 - Single-line <a:lnSpc> vertical-sink risk on centered or tight-height single-paragraph boxes
 - Explicit font uniformity check (optional --require-font, e.g. 'Microsoft YaHei')
@@ -16,6 +18,7 @@ from __future__ import annotations
 import argparse
 import posixpath
 import re
+import statistics
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
@@ -40,6 +43,41 @@ def resolve_rel_target(rels_path: str, target: str) -> str:
     return posixpath.normpath(posixpath.join(base_dir, target))
 
 
+def _has_header_logo(
+    slide_root: ET.Element,
+    srels_map: dict[str, str],
+    rels_path: str,
+    z: zipfile.ZipFile,
+    all_names: set[str],
+) -> bool:
+    """Return True if slide embeds a valid non-empty brand logo <p:pic> in the top-left header zone."""
+    EMU_PER_PX = 9525.0
+    for pic in slide_root.findall(".//p:pic", NS):
+        cnv = pic.find("p:nvPicPr/p:cNvPr", NS)
+        name = cnv.attrib.get("name", "") if cnv is not None else ""
+        blip = pic.find(".//a:blip", NS)
+        if blip is None:
+            continue
+        rid = blip.attrib.get(f"{{{NS['r']}}}embed", "")
+        if not rid or rid not in srels_map:
+            continue
+        resolved = resolve_rel_target(rels_path, srels_map[rid])
+        if resolved not in all_names or z.getinfo(resolved).file_size <= 0:
+            continue
+        if name == "IDRL_BRAND_LOGO":
+            return True
+        off = pic.find("p:spPr/a:xfrm/a:off", NS)
+        ext = pic.find("p:spPr/a:xfrm/a:ext", NS)
+        if off is not None and ext is not None:
+            x = int(off.attrib.get("x", "0")) / EMU_PER_PX
+            y = int(off.attrib.get("y", "0")) / EMU_PER_PX
+            w = int(ext.attrib.get("cx", "0")) / EMU_PER_PX
+            h = int(ext.attrib.get("cy", "0")) / EMU_PER_PX
+            if x <= 260 and y <= 115 and 40 <= w <= 340 and 16 <= h <= 110:
+                return True
+    return False
+
+
 def audit_pptx(
     pptx_path: str,
     expected_slides: int | None,
@@ -49,13 +87,19 @@ def audit_pptx(
     expect_placeholders: int | None,
     check_page_stamps: bool,
     check_repo_urls: bool,
+    check_logos: bool = True,
+    min_font_pt: float = 10.0,
+    min_median_body_pt: float = 10.5,
 ) -> int:
     issues: list[str] = []
     videos_found: list[tuple[int, dict[str, bool]]] = []
     lnspc_risks = 0
     broken_links = 0
     placeholder_hits = 0
+    logos_present = 0
     non_matching_fonts: dict[str, int] = {}
+    all_font_pts: list[float] = []
+    body_font_pts: list[float] = []
 
     with zipfile.ZipFile(pptx_path, "r") as z:
         all_names = set(z.namelist())
@@ -157,8 +201,32 @@ def audit_pptx(
                 if (is_ctr and len(p_txt) <= 24) or (is_tight and len(p_txt) <= 32):
                     lnspc_risks += 1
 
-            # Relationship target integrity + speaker notes check
+            # Minimum font-size readability check across shapes & table cells
+            small_hits: list[tuple[float, str]] = []
+            for r_el in root.findall(".//a:r", NS):
+                t_el = r_el.find("a:t", NS)
+                txt = (t_el.text or "").strip() if t_el is not None else ""
+                if len(txt) < 2:
+                    continue
+                rpr = r_el.find("a:rPr", NS)
+                if rpr is None or not rpr.attrib.get("sz"):
+                    continue
+                pt = int(rpr.attrib["sz"]) / 100.0
+                all_font_pts.append(pt)
+                if pt <= 18.0:
+                    body_font_pts.append(pt)
+                if min_font_pt > 0 and pt < min_font_pt - 0.05:
+                    small_hits.append((pt, txt[:22]))
+            if small_hits:
+                worst_pt, worst_txt = min(small_hits, key=lambda item: item[0])
+                issues.append(
+                    f"P{idx:02d} has {len(small_hits)} tiny text run(s) < {min_font_pt:.1f}pt "
+                    f"(smallest {worst_pt:.1f}pt: {worst_txt!r}) — raise size >= 14px (10.5pt) and trim text"
+                )
+
+            # Relationship target integrity + speaker notes + brand logo check
             rels_path = target.replace("ppt/slides/", "ppt/slides/_rels/") + ".rels"
+            srels_map: dict[str, str] = {}
             if rels_path in all_names:
                 srels = ET.fromstring(z.read(rels_path))
                 for rel in srels:
@@ -167,6 +235,7 @@ def audit_pptx(
                     rel_tgt = rel.attrib.get("Target", "")
                     if not rel_tgt:
                         continue
+                    srels_map[rel.attrib.get("Id", "")] = rel_tgt
                     resolved = resolve_rel_target(rels_path, rel_tgt)
                     if resolved not in all_names:
                         broken_links += 1
@@ -177,6 +246,14 @@ def audit_pptx(
                         for term in forbid_terms:
                             if term in ntext:
                                 issues.append(f"P{idx:02d} speaker notes contain forbidden term {term!r}")
+
+            if _has_header_logo(root, srels_map, rels_path, z, all_names):
+                logos_present += 1
+            elif check_logos:
+                issues.append(
+                    f"P{idx:02d} missing top-left brand logo (<p:pic> in header zone) — "
+                    f"use style_slide()/divider_slide()/build_cover_slide() or add_brand_logo(slide, dark=...)"
+                )
 
             # Video structure & hlinkClick child-ordering check
             has_vf = root.find(".//a:videoFile", NS) is not None
@@ -216,8 +293,17 @@ def audit_pptx(
                 f"Placeholder count changed: expected {expect_placeholders}, found {placeholder_hits}"
             )
 
+        min_seen_pt = min(all_font_pts) if all_font_pts else 0.0
+        median_body_pt = statistics.median(body_font_pts) if body_font_pts else 0.0
+        if min_median_body_pt > 0 and body_font_pts and median_body_pt < min_median_body_pt - 0.05:
+            issues.append(
+                f"Deck median body font size too small ({median_body_pt:.1f}pt < {min_median_body_pt:.1f}pt) — "
+                f"use TYPE['body'] (16px=12pt) or TYPE['compact'] (14.5px=10.9pt)"
+            )
+
     print(
-        f"AUDIT SUMMARY: BadXML={len(bad_xml)} Slides={total} Videos={found_video_slides} "
+        f"AUDIT SUMMARY: BadXML={len(bad_xml)} Slides={total} Logos={logos_present}/{total} "
+        f"MinFontPt={min_seen_pt:.1f} MedianBodyPt={median_body_pt:.1f} Videos={found_video_slides} "
         f"BrokenLinks={broken_links} LnSpcRisk={lnspc_risks} Placeholders={placeholder_hits} Issues={len(issues)}"
     )
     for vid_idx, vinfo in videos_found:
@@ -238,6 +324,9 @@ def main() -> None:
     parser.add_argument("--expect-placeholders", type=int, default=None, help="Expected count of '待补充/配图占位' markers to verify untouched placeholders")
     parser.add_argument("--no-page-stamps", action="store_true", help="Skip checking 'NN / TOTAL' page footer stamps")
     parser.add_argument("--allow-repo-urls", action="store_true", help="Allow GitHub/GitLab URLs on visible slides")
+    parser.add_argument("--no-logo-check", action="store_true", help="Skip checking top-left brand logo on cover & every slide")
+    parser.add_argument("--min-font-pt", type=float, default=10.0, help="Minimum allowed text size in PowerPoint pt (default 10.0; 0 to disable)")
+    parser.add_argument("--min-median-body-pt", type=float, default=10.5, help="Minimum deck median body font size in pt (default 10.5; 0 to disable)")
     args = parser.parse_args()
 
     code = audit_pptx(
@@ -249,6 +338,9 @@ def main() -> None:
         expect_placeholders=args.expect_placeholders,
         check_page_stamps=not args.no_page_stamps,
         check_repo_urls=not args.allow_repo_urls,
+        check_logos=not args.no_logo_check,
+        min_font_pt=args.min_font_pt,
+        min_median_body_pt=args.min_median_body_pt,
     )
     sys.exit(code)
 

@@ -11,6 +11,16 @@ description: >-
 
 Produce *fact-grounded*, *native-editable*, *audit-clean* presentations for leadership and technical reviews, paired with synchronized review PDFs and timed speaker scripts.
 
+> **NON-NEGOTIABLE GUARDRAILS (Prevent Small Fonts & Missing Logos on Any Model)**
+> 1. **ALWAYS author via `scripts/idrl_slide_kit.py` — NEVER build slides from scratch with raw `pptx.Presentation()`.** Start with `open_blank_deck()` and initialize EVERY slide via `build_cover_slide()`, `divider_slide()`, `style_slide()`, `build_four_layer_arch_slide()`, `build_dual_matrix_slide()`, `build_impact_bento_slide()`, `build_reflection_guardrail_slide()`, or `build_roadmap_slide()`.
+> 2. **EVERY slide — INCLUDING P01 Cover — MUST display the top-left brand logo.** Light slides use `add_brand_logo(s, dark=False)` (`assets/lockup-idrl.png`); dark `#203663` slides (Cover, Dividers, Closing) use `add_brand_logo(s, dark=True)` (`assets/lockup-idrl-reverse.png`). The built-in builders do this automatically and fail loudly if the PNG is missing.
+> 3. **NEVER produce microscopic text (`1 px` in kit `size` = `0.75 pt` in PowerPoint!).** Use the `TYPE` constants from `idrl_slide_kit.py` (or pass `size_pt=` in PowerPoint points directly):
+>    - Title: `TYPE["title"]` (`36px = 27pt`) | Subtitle: `TYPE["subtitle"]` (`18.5px = 13.9pt`)
+>    - Card Heading: `TYPE["card_title"]` (`17.5px = 13.1pt`) | Body / Bullets: **`TYPE["body"]` (`16px = 12pt`)**
+>    - Dense Table / Compact Card: **`TYPE["compact"]` (`14.5px = 10.9pt`)** | Footer: `TYPE["footer"]` (`14px = 10.5pt`)
+>    - **Rule for tight space**: If text overflows at `≥ 14.5px` (`10.9pt`), **CUT words and move detail to `speakerNotes`** — NEVER shrink body text below `14px` (`10.5pt`)! `text()` enforces a `14px` floor automatically and `audit_deck.py` FAILS decks with `< 10.0pt` runs or `< 10.5pt` median body text.
+> 4. **ALWAYS pass `scripts/audit_deck.py` before handoff** — it now enforces `Logos=N/N` (Cover + every slide), `MinFontPt >= 10.0`, and `MedianBodyPt >= 10.5` by default!
+
 ## Self-Contained Assets, References & Scripts
 
 - **Brand & offline icon/diagram assets (offline-portable)**: `assets/brand.json` (1-file team re-theming), `assets/tokens.json`, `assets/lockup-idrl.png`, `assets/lockup-idrl-reverse.png`, `assets/symbol-watermark-13pct.png`, `assets/blank-idrl-16x9.pptx`, `assets/icons/` (162 SVGs), `assets/logos/` (25 AI/tech SVGs), `assets/icon-pngs/` (187 pre-baked 128px PNG masks for legacy Office 2016/old WPS compatibility), `assets/icons-index.json` (187 total), and `assets/packs/` (`IDRL-离线图标与流程示意图库.pptx` + `IDRL-离线图标速查器.html`)
@@ -58,7 +68,7 @@ Read [references/content-and-narrative.md](references/content-and-narrative.md) 
 
 Read [references/visual-system.md](references/visual-system.md).
 
-1. Build slides using [scripts/idrl_slide_kit.py](scripts/idrl_slide_kit.py) (preferring its declarative slide builders, native `add_vi_table()` / `add_vi_bar_chart()` / `add_vi_line_chart()`, and [scripts/search_icons.py](scripts/search_icons.py) for icon lookup), keeping `Microsoft YaHei` across all text, tables, and charts on the `1280×720` grid. Resolve any `[OVERFLOW WARN]` preflight alerts before rendering.
+1. Build slides using [scripts/idrl_slide_kit.py](scripts/idrl_slide_kit.py) (preferring its 6 declarative slide builders, `TYPE` readable type scale, `add_brand_logo()`, native `add_vi_table()` / `add_vi_bar_chart()` / `add_vi_line_chart()`, and [scripts/search_icons.py](scripts/search_icons.py) for icon lookup), keeping `Microsoft YaHei` across all text, tables, and charts on the `1280×720` grid. Resolve any `[FONT FLOOR]` or `[OVERFLOW WARN]` preflight alerts by tightening copy into `speakerNotes` rather than shrinking font sizes.
 2. Author architecture diagrams, timelines, comparison tables, and KPI cards as **native editable PowerPoint shapes, SVG icons, and tables**. When exploring a complex conceptual visual with an AI image generator first, specify 2K aspect-matched dimensions and convert final diagrams into native editable PPT shapes when editability is required.
 3. Keep user-curated screenshots and placeholder slots untouched unless explicitly instructed to replace them. Keep visible slides free of raw GitHub/GitLab URLs.
 
@@ -76,11 +86,11 @@ Read [references/ooxml-engineering.md](references/ooxml-engineering.md).
 
 ### Phase 5: Programmatic & Visual Gate
 
-1. Run [scripts/audit_deck.py](scripts/audit_deck.py) with `--expected-slides`, `--expected-videos`, `--require-font "Microsoft YaHei"`, `--expect-placeholders` (when preserving placeholders), and `--forbid` for any retired terms.
+1. Run [scripts/audit_deck.py](scripts/audit_deck.py) with `--expected-slides`, `--expected-videos`, `--require-font "Microsoft YaHei"`, `--expect-placeholders` (when preserving placeholders), and `--forbid` for any retired terms. Keep the default brand-logo gate (`Logos=N/N` including Cover) and readability gates (`--min-font-pt 10.0 --min-median-body-pt 10.5`) enabled.
 2. Render 2× PNG previews and export a font-independent raster review PDF via [scripts/render_deck.py](scripts/render_deck.py) (open-source LibreOffice + Poppler) or [scripts/render_deck.mjs](scripts/render_deck.mjs) (`--pdf`, auto-falls back to `render_deck.py` if `@oai/artifact-tool` is absent). Remove superseded older review PDFs.
 3. Generate a whole-deck thumbnail grid via [scripts/make_contact_sheet.py](scripts/make_contact_sheet.py) (or `render_deck.py --contact-sheet`) for rapid rhythm inspection, and visually inspect the full-res rendered PNG of **every** created or modified slide via image reading. Fix any clipping, overlap, or awkward wrap before finalizing.
 
-**Completion criterion**: `audit_deck.py` exits `0` (`BadXML=0`, `BrokenLinks=0`, `LnSpcRisk=0`, `Issues=0`, all videos complete), and visual inspection confirms clean alignment and zero clipping on every touched slide.
+**Completion criterion**: `audit_deck.py` exits `0` (`BadXML=0`, `Logos=N/N`, `MinFontPt>=10.0`, `MedianBodyPt>=10.5`, `BrokenLinks=0`, `LnSpcRisk=0`, `Issues=0`, all videos complete), and visual inspection confirms clean alignment, crisp logos, and zero clipping on every touched slide.
 
 ### Phase 6: Synchronized Deliverables & Timed Scripts
 

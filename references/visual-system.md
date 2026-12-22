@@ -20,28 +20,50 @@ Live brand tokens live inside this skill at `assets/tokens.json` (synced from `i
 
 **Brand identity rules**: Light backgrounds use colored lockup (`assets/lockup-idrl.png`); dark `#203663` backgrounds use reverse lockup (`assets/lockup-idrl-reverse.png`). Keep original logo proportions and use the exact official team name (`IDRL · 智能设计与鲁棒学习`).
 
-## 2. Typography & Breathing Room
+## 2. Typography & Breathing Room (Conference-Room Readable v1.3)
 
 - **Font**: `Microsoft YaHei` (`微软雅黑`) across all text, tables, and charts for zero-install Windows/Office fidelity.
-- **Canvas**: 16:9 (`1280 × 720` px / `13.333 × 7.5` in).
-- **Safe Margins**: Left/Right `64px` (`x = 64..1216`, usable width `1152px`); Top chrome `y = 30..188`; Content zone `y = 196..636` (`440px`); Takeaway line `y = 642–646`; Page footer `y = 680`.
-- **Type Scale**:
-  - Top-right section tag (`SECTION / NN`): `15pt` bold, `#52637a` (light) or `#c7d6ea` (dark), right-aligned.
-  - Slide title: `33–34pt` bold, `#182a43` (light) or `#ffffff` (dark).
-  - Subtitle (1-line conclusion): `16–16.5pt` regular, `#52637a` (light) or `#c7d6ea` (dark).
-  - Card heading: `14–16.5pt` bold; Hero KPI stat: `19.5–28pt` bold.
-  - Body text / table cells: `11.2–13pt`, `lineSpacing` `1.20–1.25` **on multi-line boxes only**, `spacingAfter` `5–6pt` between paragraphs.
-  - Footer / page stamp (`NN / TOTAL`): `13pt` regular.
-- **Breathing room**: Target ≤2 concise lines per bullet or table cell; move detailed context into `speakerNotes`.
+- **Canvas**: 16:9 (`1280 × 720` px = `13.333 × 7.5` in). **CRITICAL UNIT RULE**: `1 px` in `idrl_slide_kit.py` `size=` equals **`0.75 pt`** in PowerPoint (`Pt(size * 0.75)`). Never pass small raw numbers like `11` or `12` thinking they are `11–12pt` — they shrink to `8.25–9pt`! Always use `TYPE["..."]` or pass `size_pt=` directly.
+- **Safe Margins**: Left/Right `64px` (`x = 64..1216`, usable width `1152px`); Top chrome `y = 26..186`; Content zone `y = 192..634` (`442px`); Takeaway line `y = 640`; Page footer `y = 678`.
+- **Mandatory Dual-Unit Type Scale (`TYPE` in `scripts/idrl_slide_kit.py`)**:
 
-## 3. Consistent Slide Chrome
+| Role | `TYPE` Key | Kit `size` (px) | PowerPoint Actual `pt` | Notes |
+| :--- | :--- | :---: | :---: | :--- |
+| Cover / Divider Title | `TYPE["cover_title"]` | `46 px` | **`34.5 pt`** | Bold, `#ffffff` on `#203663` |
+| Slide Title | `TYPE["title"]` | `36 px` | **`27.0 pt`** | Bold, `#182a43` (light) / `#ffffff` (dark) |
+| Subtitle (1-line conclusion) | `TYPE["subtitle"]` | `18.5–19 px` | **`13.9–14.25 pt`** | Regular, `#52637a` / `#c7d6ea` |
+| Top-Right Section Tag | `TYPE["section"]` | `16 px` | **`12.0 pt`** | Bold, right-aligned (`SECTION / NN`) |
+| Hero KPI Metric | `TYPE["kpi"]` | `22.5–28 px` | **`16.9–21.0 pt`** | Bold, `auto_fit=True` |
+| Card Heading | `TYPE["card_title"]` | `17.5–19 px` | **`13.1–14.25 pt`** | Bold |
+| **Body / Bullets (Default)** | `TYPE["body"]` | **`16 px`** | **`12.0 pt`** | Comfortable reading in meeting rooms |
+| **Compact Card / Table Cells** | `TYPE["compact"]` | **`14.5–15 px`** | **`10.9–11.25 pt`** | Minimum for dense tables & 4-row cards |
+| Badges / Pills / Chart Ticks | `TYPE["badge"]` | `13.5–14 px` | **`10.1–10.5 pt`** | Never below `10.0 pt`! |
+| Takeaway Line (`foot`) | `TYPE["takeaway"]` | `15.5 px` | **`11.6 pt`** | Bottom synthesis line |
+| Footer / Page Stamp (`NN / T`) | `TYPE["footer"]` | `14 px` | **`10.5 pt`** | Bottom metadata |
 
-Implemented directly in `scripts/idrl-slide-kit.mjs` (`styleSlide` and `dividerSlide`):
-- Top-left logo: `x=64, y=30, w=148, h=45`
-- Top-right section tag: `x=880, y=46, w=336, h=26` (`OPENING`, `CONTEXT`, `ARCHITECTURE`, `FOUNDATION`, `OVERVIEW`, `MANAGEMENT`, `PARADIGM`, `RESEARCH`, `IMPACT`, `REFLECTION`, `OUTLOOK`, `CLOSING`)
-- Horizontal rule: `x=64, y=94, w=1152, h=1`
-- Title: `x=64, y=110, w=1152, h=48` | Subtitle: `x=64, y=160, w=1152, h=28`
-- Bottom takeaway: `x=64, y=642, w=1152, h=26` | Footer: `y=680`, page stamp `NN / TOTAL` at `x=1130, w=86`
+- **Anti-Tiny-Text Rule**: `idrl_slide_kit.text()` floors normal text at `14.0px` (`10.5pt`) automatically and `audit_deck.py` fails decks with `< 10.0pt` runs or `< 10.5pt` median body font. When content feels tight, **cut words to ≤2 crisp lines per bullet and move details into `speakerNotes`** — NEVER shrink text!
+
+## 3. Consistent Slide Chrome & Mandatory Brand Logo
+
+Implemented directly in `scripts/idrl_slide_kit.py` (`style_slide`, `divider_slide`, `add_brand_logo`):
+- **Top-left Brand Logo (MANDATORY on Cover P01 AND every slide!)**: `x=64, y=26, w=152, h=46`, tagged as `IDRL_BRAND_LOGO`. Light slides MUST call `add_brand_logo(s, dark=False)` (`assets/lockup-idrl.png`); dark `#203663` slides MUST call `add_brand_logo(s, dark=True)` (`assets/lockup-idrl-reverse.png`). Never omit on custom slides — `audit_deck.py` fails if any slide lacks a header logo.
+- Top-right section tag: `x=860, y=44, w=356, h=28` (`OPENING`, `CONTEXT`, `ARCHITECTURE`, `FOUNDATION`, `OVERVIEW`, `MANAGEMENT`, `PARADIGM`, `RESEARCH`, `IMPACT`, `REFLECTION`, `OUTLOOK`, `CLOSING`)
+- Horizontal rule: `x=64, y=90, w=1152, h=1`
+- Title: `x=64, y=102, w=1152, h=50` | Subtitle: `x=64, y=154, w=1152, h=30`
+- Bottom takeaway: `x=64, y=640, w=1152, h=26` | Footer: `y=678`, page stamp `NN / TOTAL` at `x=1120, w=96`
+
+**Minimal Copy-Paste Skeleton for Any Custom Slide (Never Drop Logo or Shrink Fonts)**:
+```python
+from idrl_slide_kit import C, TYPE, open_blank_deck, add_blank_slide, style_slide, panel, text, foot, save_deck
+prs = open_blank_deck()
+s = add_blank_slide(prs)
+style_slide(s, slide_num=2, total=10, section="CONTEXT", title="标题结论一句话", sub="副标题补充关键量化事实")
+panel(s, 64, 198, 1152, 428, C["pale"], C["rule"], 12)
+text(s, "卡片标题", 90, 220, 1100, 30, size=TYPE["card_title"], color=C["navy"], bold=True)
+text(s, "• 第一条精炼要点（不超过两行）\n• 第二条精炼要点（详细论证放入 speakerNotes）", 90, 260, 1100, 340, size=TYPE["body"], color=C["ink"])
+foot(s, "核心结论：字号清晰、留白充足、每页自动携带品牌 Logo。")
+save_deck(prs, "out.pptx")
+```
 
 ## 4. Proven Slide Archetypes
 

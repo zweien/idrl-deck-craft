@@ -41,19 +41,19 @@ from idrl_slide_kit import (
 
 
 def main() -> None:
-    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("idrl-v1.2-showcase.pptx")
+    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("idrl-v1.3-showcase.pptx")
     total = 6
-    footer = "IDRL · 智能设计与鲁棒学习  |  v1.2 纯开源能力验收示例"
+    footer = "IDRL · 智能设计与鲁棒学习  |  v1.3 纯开源高可读验收示例"
     prs = open_blank_deck()
 
     # P01: Cover
     build_cover_slide(
         prs,
-        title="idrl-deck-craft v1.2 能力验收示例",
-        subtitle="纯开源 python-pptx 驱动 · 声明式页型 · 原生可编辑表格与图表 · 187 枚老版兼容离线图标",
-        badge_text="IDRL VI · v1.2 端到端验收稿",
+        title="idrl-deck-craft v1.3 能力验收示例",
+        subtitle="纯开源 python-pptx 驱动 · 会议室高可读字号体系 · 全页强制品牌 Logo · 187 枚双兼容离线图标",
+        badge_text="IDRL VI · v1.3 端到端验收稿",
         cards=[
-            ("声明式高阶布局", "覆盖封面、四层架构、双板块矩阵、成效 Bento、反思红线与路线图，告别手算像素坐标。", "layers"),
+            ("声明式高阶布局", "覆盖封面、四层架构、双栏矩阵、成效 Bento、反思红线与路线图，告别手算坐标。", "layers"),
             ("原生可编辑表与图", "内置 IDRL 色板柱状图、折线图与原生 PowerPoint 表格，双击即可修改底层数据联动刷新。", "bar-chart"),
             ("全内网双兼容离线", "每枚图标同步写入原生 SVG 与着色 128px PNG 兜底，兼容 Office 2016–365、WPS 与银河麒麟。", "shield-check"),
         ],
@@ -93,13 +93,13 @@ def main() -> None:
         notes="第三页专门验证原生 PowerPoint 柱状图、折线图与原生表格的 IDRL VI 自动配色与中文字体渲染。",
         footer_left=footer,
     )
-    panel(s3, 64, 198, 566, 232, C["pale"], C["rule"], 12)
-    rect(s3, 64, 198, 566, 4, C["blue"])
-    badge(s3, 80, 210, 190, 22, "原生柱状图 · 月度交付脉冲", C["navy"], C["white"], 11)
+    panel(s3, 64, 194, 566, 232, C["pale"], C["rule"], 12)
+    rect(s3, 64, 194, 566, 4, C["blue"])
+    badge(s3, 80, 206, 224, 24, "原生柱状图 · 月度交付脉冲", C["navy"], C["white"], 13.5)
     add_vi_bar_chart(
         s3,
         x=78,
-        y=238,
+        y=236,
         w=538,
         h=182,
         categories=["3月", "4月", "5月", "8月", "11月", "12月*"],
@@ -107,37 +107,37 @@ def main() -> None:
         show_values=True,
     )
 
-    panel(s3, 650, 198, 566, 232, C["pale"], C["rule"], 12)
-    rect(s3, 650, 198, 566, 4, C["cyan"])
-    badge(s3, 666, 210, 210, 22, "原生折线图 · 多方案收敛对比", C["blue"], C["white"], 11)
+    panel(s3, 650, 194, 566, 232, C["pale"], C["rule"], 12)
+    rect(s3, 650, 194, 566, 4, C["cyan"])
+    badge(s3, 666, 206, 240, 24, "原生折线图 · 多方案收敛对比", C["blue"], C["white"], 13.5)
     add_vi_line_chart(
         s3,
         x=664,
-        y=238,
+        y=236,
         w=538,
         h=182,
         categories=["Iter 1", "Iter 2", "Iter 3", "Iter 4", "Iter 5"],
         series={"Physics AI Agent": [12.4, 3.1, 0.45, 0.08, 0.01], "基线方法": [14.0, 9.8, 6.2, 4.5, 3.8]},
     )
 
-    panel(s3, 64, 444, 1152, 186, C["pale"], C["rule"], 12)
-    rect(s3, 64, 444, 1152, 4, C["navy"])
-    badge(s3, 80, 456, 224, 22, "原生可编辑表格 · v1.2 新增工具矩阵", C["navy"], C["white"], 11)
+    panel(s3, 64, 438, 1152, 194, C["pale"], C["rule"], 12)
+    rect(s3, 64, 438, 1152, 4, C["navy"])
+    badge(s3, 80, 449, 268, 24, "原生可编辑表格 · v1.3 工具矩阵", C["navy"], C["white"], 13.5)
     add_vi_table(
         s3,
         x=80,
-        y=486,
+        y=480,
         w=1120,
-        h=132,
+        h=142,
         headers=["脚本模块", "核心职责", "第三方依赖", "跨平台支持"],
         rows=[
-            ["idrl_slide_kit.py", "声明式页型 + 原生表/图 + 双兼容图标 + 溢出预警", "python-pptx + Pillow", "Windows / 银河麒麟 / Linux"],
+            ["idrl_slide_kit.py", "声明式页型 + TYPE 高可读字号 + 强制 Logo + 原生表图", "python-pptx + Pillow", "Windows / 银河麒麟 / Linux"],
+            ["audit_deck.py", "OOXML 断链 / 字体 / 全页 Logo / 最小字号硬门禁体检", "零依赖（Python 标准库）", "全平台"],
             ["ingest_pptx.py", "任意旧 PPT 一键拆解为大纲 Markdown + JSON + 媒体清单", "零依赖（Python 标准库）", "全平台"],
             ["sync_notes.py", "Markdown 讲稿 ↔ PPT 演讲者备注双向同步与漂移检查", "零依赖（Python 标准库）", "全平台"],
-            ["make_contact_sheet.py", "生成整套幻灯片带页号缩略图拼图总览板，一眼验版式", "Pillow", "全平台"],
         ],
-        col_widths=[1.4, 3.2, 1.5, 1.6],
-        font_size=11.0,
+        col_widths=[1.45, 3.35, 1.45, 1.55],
+        font_size=14.2,
         bold_first_col=True,
     )
     foot(s3, "说明：上方两张图表与下方表格均采用 PowerPoint 原生对象，无需外部图片重绘即可直接改数。")
@@ -198,7 +198,7 @@ def main() -> None:
         right_cards=[
             ("飞行器概念设计", "自然语言直驱三维建模与气动求解，沉淀教材图谱与部件库"),
             ("卫星智能布局", "大模型人机共创多学科三维布局，V1.0 公开挂牌转化"),
-            ("UQMR 生态与在轨", "624 算法 + 892 MCP 接口；风云 5 星在轨监测准确率 97.6%"),
+            ("UQMR 生态与在轨", "624 算法 + 892 MCP；风云 5 星在轨监测准确率 97.6%"),
             ("物理 AI 与智能规划", "11 类 PDE 基准全最优、100% 求解成功，拓展规划闭环"),
         ],
         takeaway="说明：本页左下已升级为真正 PowerPoint 原生表格，人工改字增行更顺手。",
@@ -215,7 +215,7 @@ def main() -> None:
         sub="使用 build_roadmap_slide() 一键生成深蓝收尾页，语气克制真诚、节奏清晰落地",
         horizons=[
             {"badge": "v1.1 · 工程打牢", "title": "纯开源与零隐患", "bullets": "• Python 单主引擎全能力对齐\n• 187 枚老版兼容 PNG 兜底\n• 讲稿备注同步与速搜 CLI"},
-            {"badge": "v1.2 · 效率跃迁", "title": "声明式与一键翻新", "bullets": "• 6 类声明式页型告别算坐标\n• 原生可编辑表格与数据图表\n• 旧 PPT 拆解 + 拼图总览验收"},
+            {"badge": "v1.3 · 实战护栏", "title": "高可读与全页防丢标", "bullets": "• 会议室高可读 TYPE 字号与下限\n• 全页强制品牌 Logo（含封面）\n• 最小字号与 Logo 硬门禁体检"},
             {"badge": "v2.0 · 持续进化", "title": "多团队复用与深化", "bullets": "• 定制 2px 科技线性装备集\n• brand.json 跨课题一键换肤\n• 随内网 Skill Hub 全组共享"},
         ],
         commitments_title="持续打磨的三条工程底线",
@@ -224,13 +224,13 @@ def main() -> None:
             ("shield-check", "02 离线可靠、全平台一致", "不绑私有运行时，Windows 与银河麒麟同口径稳定复现"),
             ("target", "03 程序+视觉双门禁", "CI 自动回归 + 拼图总览 + 单页精查，交付即精品"),
         ],
-        closing_line="idrl-deck-craft v1.2 已全面就绪 —— 欢迎投入日常科研与汇报实战！",
+        closing_line="idrl-deck-craft v1.3 已全面就绪 —— 欢迎投入日常科研与汇报实战！",
         notes="第六页展示声明式深蓝路线图收尾页。",
         footer_left=footer,
     )
 
     save_deck(prs, out_path)
-    print(f"Generated 6-slide v1.2 showcase deck: {out_path} ({len(prs.slides)} slides)")
+    print(f"Generated 6-slide v1.3 showcase deck: {out_path} ({len(prs.slides)} slides)")
 
 
 if __name__ == "__main__":

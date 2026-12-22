@@ -51,15 +51,15 @@ def main() -> None:
         ("核心科研成效", "97.6% · 100% · 转化", "多星在轨值班 · 基准求解全优\n核心软件实现公开挂牌转化", True, C["cyan"], C["cyan"], C["navy"], load_icon("target", C["cyan"])),
     ]
     for i, (tag, metric, sub, dark, bar, tbg, tfg, svg) in enumerate(cards):
-        kpi_card(s, x=64 + i * 292, y=196, tag=tag, metric=metric, sub=sub, dark=dark, bar=bar, tag_bg=tbg, tag_fg=tfg, icon_svg=svg)
+        kpi_card(s, x=64 + i * 292, y=190, tag=tag, metric=metric, sub=sub, dark=dark, bar=bar, tag_bg=tbg, tag_fg=tfg, icon_svg=svg)
 
-    panel(s, 64, 316, 708, 316, C["pale"], C["rule"], 12)
-    rect(s, 64, 316, 708, 4, C["blue"])
-    badge(s, 80, 328, 224, 22, "管理、办公与研发 · 前后对比", C["navy"], C["white"], 11)
-    panel(s, 78, 356, 680, 28, C["navy"], "none", 6)
-    text(s, "赋能方面", 88, 356, 114, 28, size=11.5, color=C["white"], bold=True, vertical_alignment="middle")
-    text(s, "过去人工模式", 208, 356, 214, 28, size=11.5, color=C["white"], bold=True, vertical_alignment="middle")
-    text(s, "Agent 赋能后实效", 430, 356, 320, 28, size=11.5, color=C["white"], bold=True, vertical_alignment="middle")
+    panel(s, 64, 318, 708, 316, C["pale"], C["rule"], 12)
+    rect(s, 64, 318, 708, 4, C["blue"])
+    badge(s, 80, 328, 260, 24, "管理、办公与研发 · 前后对比", C["navy"], C["white"], 13.5)
+    panel(s, 78, 358, 680, 30, C["navy"], "none", 6)
+    text(s, "赋能方面", 88, 358, 120, 30, size=14.2, color=C["white"], bold=True, vertical_alignment="middle")
+    text(s, "过去人工模式", 214, 358, 214, 30, size=14.2, color=C["white"], bold=True, vertical_alignment="middle")
+    text(s, "Agent 赋能后实效", 434, 358, 318, 30, size=14.2, color=C["white"], bold=True, vertical_alignment="middle")
 
     rows = [
         ("01 研发迭代", "外购周期 2–6 月、难二次定制", "3–8 活跃日上线，配套自动化测试护城河"),
@@ -69,16 +69,16 @@ def main() -> None:
         ("05 人力释放", "骨干与兼职行政被填表对账挤压", "机械搬运转交工具链，人聚焦把关与科研"),
     ]
     for i, (dim, before, after) in enumerate(rows):
-        y = 388 + i * 48
-        panel(s, 78, y, 680, 44, C["white"] if i % 2 == 0 else "#f4f7fb", C["rule"], 6)
-        text(s, dim, 88, y, 114, 44, size=12.2, color=C["navy"], bold=True, vertical_alignment="middle")
-        text(s, before, 208, y, 214, 44, size=11.2, color=C["muted"], vertical_alignment="middle")
-        text(s, after, 430, y, 320, 44, size=11.4, color=C["ink"], bold=True, vertical_alignment="middle")
+        y = 392 + i * 47
+        panel(s, 78, y, 680, 43, C["white"] if i % 2 == 0 else "#f4f7fb", C["rule"], 6)
+        text(s, dim, 88, y, 120, 43, size=14.2, color=C["navy"], bold=True, vertical_alignment="middle")
+        text(s, before, 214, y, 214, 43, size=14.0, color=C["muted"], vertical_alignment="middle")
+        text(s, after, 434, y, 318, 43, size=14.0, color=C["ink"], bold=True, vertical_alignment="middle")
 
-    panel(s, 788, 316, 428, 316, C["navy"], "none", 12)
-    rect(s, 788, 316, 428, 4, C["cyan"])
-    icon_tile(s, load_icon("jet-fighter", C["cyan"]), 804, 326, 26, C["darkCard"], C["darkRule"], 6)
-    badge(s, 838, 328, 168, 22, "核心科研 · 智能化跃升", C["cyan"], C["navy"], 11)
+    panel(s, 788, 318, 428, 316, C["navy"], "none", 12)
+    rect(s, 788, 318, 428, 4, C["cyan"])
+    icon_tile(s, load_icon("jet-fighter", C["cyan"]), 804, 327, 26, C["darkCard"], C["darkRule"], 6)
+    badge(s, 838, 328, 200, 24, "核心科研 · 智能化跃升", C["cyan"], C["navy"], 13.5)
 
     sci_rows = [
         ("概念设计与物理场", "自然语言直驱三维建模与确定性气动求解，沉淀教材图谱与部件库", C["cyan"]),
@@ -87,11 +87,11 @@ def main() -> None:
         ("物理 AI 与规划求解", "多智能体闭环求解偏微分方程基准全优，同步拓展任务规划闭环", "#f0c36d"),
     ]
     for i, (h, d, bar) in enumerate(sci_rows):
-        y = 360 + i * 66
-        panel(s, 804, y, 396, 58, C["darkCard"], C["darkRule"], 8)
-        rect(s, 804, y, 4, 58, bar)
-        text(s, h, 818, y + 6, 372, 18, size=12.8, color=C["white"], bold=True)
-        text(s, d, 818, y + 26, 372, 28, size=11.0, color=C["cool"], line_spacing=1.18)
+        y = 359 + i * 67
+        panel(s, 804, y, 396, 60, C["darkCard"], C["darkRule"], 8)
+        rect(s, 804, y, 4, 60, bar)
+        text(s, h, 818, y + 4, 374, 22, size=15.0, color=C["white"], bold=True)
+        text(s, d, 818, y + 26, 374, 32, size=14.0, color=C["cool"], line_spacing=1.14)
 
     foot(s, "整体收益：纯开源离线引擎生成，100% 脱离私有运行时，内网跨平台即刻复现。")
     save_deck(prs, out_path)

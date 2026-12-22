@@ -1,7 +1,9 @@
 """Pure open-source, cross-platform IDRL VI presentation authoring kit (python-pptx + Pillow).
 
-v1.2 First-Class Engine — works 100% offline on Windows, Kylin (银河麒麟), and Ubuntu Linux:
+v1.3 First-Class Engine — works 100% offline on Windows, Kylin (银河麒麟), and Ubuntu Linux:
 - Brand-configurable via assets/brand.json + assets/tokens.json (1-file team re-theming)
+- Mandatory brand logo helper (add_brand_logo) that fails loudly if logo PNG is missing & tags IDRL_BRAND_LOGO
+- Conference-room-readable semantic TYPE scale (1 px = 0.75 pt) + automatic MIN_READABLE_PX floor (14px = 10.5pt)
 - Dual-layer SVG + tinted 128px PNG fallback (<asvg:svgBlip> + Pillow alpha-tinted PNG) so icons
   render crisp in BOTH PowerPoint 2019+/365/WPS AND legacy Office 2016/old WPS without cairosvg
 - Built-in single-line <a:lnSpc> vertical-sink protection + preflight text overflow estimator
@@ -75,6 +77,27 @@ C = {
 }
 
 CHART_PALETTE = [C["chart1"], C["chart2"], C["chart3"], C["chart4"], C["chart5"]]
+
+# Conference-room-readable semantic typography scale on 1280x720 canvas (1 px = 0.75 pt in PowerPoint 16:9).
+# Use TYPE["..."] instead of guessing small raw numbers!
+TYPE = {
+    "cover_title": 46.0,    # 34.5 pt
+    "divider_title": 46.0,  # 34.5 pt
+    "title": 36.0,          # 27.0 pt
+    "subtitle": 18.5,       # 13.9 pt
+    "section": 16.0,        # 12.0 pt
+    "kpi": 22.5,            # 16.9 pt
+    "card_title": 17.5,     # 13.1 pt
+    "body": 16.0,           # 12.0 pt
+    "compact": 14.5,        # 10.9 pt (dense tables / 4-row cards)
+    "badge": 13.8,          # 10.35 pt
+    "caption": 14.5,        # 10.9 pt
+    "takeaway": 15.5,       # 11.6 pt
+    "footer": 14.0,         # 10.5 pt
+}
+
+MIN_READABLE_PX = 14.0  # 10.5 pt minimum floor for body/descriptive text (prevents microscopic LLM slides)
+LOGO_SHAPE_NAME = "IDRL_BRAND_LOGO"
 
 ASSETS = {
     "brand": ASSETS_DIR / "brand.json",
@@ -221,7 +244,7 @@ def text(
     y: float,
     w: float,
     h: float,
-    size: float = 18.0,
+    size: float = TYPE["body"],
     color: str = C["ink"],
     bold: bool = False,
     align: str = "left",
@@ -230,28 +253,46 @@ def text(
     spacing_after: float | None = None,
     warn_overflow: bool = True,
     auto_fit: bool = False,
+    size_pt: float | None = None,
+    min_size: float = MIN_READABLE_PX,
+    allow_small: bool = False,
 ):
-    """Add Microsoft YaHei textbox with single-line lnSpc protection and preflight overflow check."""
+    """Add Microsoft YaHei textbox with single-line lnSpc protection, readable font floor, and overflow check.
+
+    Note: `size` is in 1280x720 canvas px (1 px = 0.75 pt in PowerPoint). Alternatively pass `size_pt`
+    in direct PowerPoint points (e.g. `size_pt=14` -> `18.67px`). Normal text is floored at `min_size`
+    (14.0px = 10.5pt) unless `allow_small=True`.
+    """
     is_light = color in (C["muted"], C["cool"])
     lines = content.split("\n")
-    eff_size = size
+    eff_size = (size_pt / 0.75) if size_pt is not None else float(size)
+
+    if not allow_small and eff_size < min_size:
+        snippet = content.replace("\n", " / ")[:24]
+        print(
+            f"[FONT FLOOR] Clamped size={eff_size:.1f}px ({eff_size * 0.75:.1f}pt) -> "
+            f"{min_size:.1f}px ({min_size * 0.75:.1f}pt) for {snippet!r}. Trim text instead of shrinking font.",
+            file=sys.stderr,
+        )
+        eff_size = min_size
 
     def calc_ls(sz: float) -> float:
         return min(line_spacing, 1.26) if line_spacing is not None else (1.24 if is_light else 1.20)
 
     def calc_gap(sz: float) -> float:
-        return spacing_after if spacing_after is not None else ((6 if is_light else 5) if sz <= 15.5 else 0)
+        return spacing_after if spacing_after is not None else ((5 if is_light else 4) if sz <= 17.0 else 0)
 
     est_h = _estimate_rendered_height(content, w, eff_size, calc_ls(eff_size), calc_gap(eff_size))
+    fit_floor = min_size if not allow_small else 12.0
     if auto_fit and est_h > h * 1.04:
-        while eff_size > 9.0 and est_h > h * 1.04:
-            eff_size = round(eff_size - 0.5, 1)
+        while eff_size > fit_floor and est_h > h * 1.04:
+            eff_size = round(max(fit_floor, eff_size - 0.5), 1)
             est_h = _estimate_rendered_height(content, w, eff_size, calc_ls(eff_size), calc_gap(eff_size))
     elif warn_overflow and est_h > h * 1.22 and len(content.strip()) > 6:
         snippet = content.replace("\n", " / ")[:32]
         print(
             f"[OVERFLOW WARN] box({x:.0f},{y:.0f},{w:.0f}x{h:.0f}) est_h={est_h:.0f}px > h={h:.0f}px "
-            f"(size={eff_size}): {snippet!r}",
+            f"(size={eff_size:.1f}px/{eff_size * 0.75:.1f}pt): {snippet!r}",
             file=sys.stderr,
         )
 
@@ -342,10 +383,25 @@ def badge(
     label: str,
     bg: str = C["accentBg"],
     fg: str = C["navy"],
-    size: float = 12.5,
+    size: float = TYPE["badge"],
 ):
     rect(slide, x, y, w, h, bg, "none", min(6, int(h // 2)))
-    text(slide, label, x + 4, y, w - 8, h, size=size, color=fg, bold=True, align="center", vertical_alignment="middle", warn_overflow=False)
+    eff = max(13.5, size)  # >= 10.1 pt in PowerPoint
+    text(
+        slide,
+        label,
+        x + 4,
+        y,
+        w - 8,
+        h,
+        size=eff,
+        color=fg,
+        bold=True,
+        align="center",
+        vertical_alignment="middle",
+        warn_overflow=False,
+        allow_small=True,
+    )
 
 
 def _tint_mask_png(mask_path: Path, hex_color: str) -> bytes:
@@ -442,19 +498,55 @@ def icon_tile(
     add_svg(slide, svg_str, x + pad, y + pad, size - pad * 2, size - pad * 2)
 
 
+def add_brand_logo(
+    slide,
+    *,
+    dark: bool = False,
+    x: float = 64,
+    y: float = 26,
+    w: float = 152,
+    h: float = 46,
+):
+    """Embed the official IDRL brand lockup PNG (light or reverse dark) and fail loudly if missing."""
+    logo_path = ASSETS["logo_dark" if dark else "logo_light"]
+    if not logo_path.is_file():
+        raise FileNotFoundError(
+            f"Required brand logo asset missing: {logo_path}. "
+            f"Verify assets/brand.json and keep assets/ alongside scripts/idrl_slide_kit.py."
+        )
+    pic = add_image_contain(slide, logo_path, x, y, w, h)
+    pic.name = LOGO_SHAPE_NAME
+    cnvpr = pic._element.find(qn("p:nvPicPr"))
+    if cnvpr is not None:
+        c = cnvpr.find(qn("p:cNvPr"))
+        if c is not None:
+            c.set("descr", "IDRL Brand Logo")
+    return pic
+
+
+def add_watermark(slide, x: float = 840, y: float = 150, w: float = 360, h: float = 240):
+    """Embed the pre-baked translucent brand watermark on dark cover/divider slides."""
+    wm = ASSETS["watermark"]
+    if not wm.is_file():
+        raise FileNotFoundError(f"Required brand watermark asset missing: {wm}")
+    pic = add_image_contain(slide, wm, x, y, w, h)
+    pic.name = "IDRL_BRAND_WATERMARK"
+    return pic
+
+
 def foot(slide, content: str) -> None:
-    text(slide, content, 64, 642, 1152, 26, size=13.8, color=C["muted"], align="left", warn_overflow=False)
+    text(slide, content, 64, 640, 1152, 26, size=TYPE["takeaway"], color=C["muted"], align="left", warn_overflow=False)
 
 
 def screenshot_slot(slide, x: float, y: float, w: float, h: float, title: str, hint: str, ratio: str = "16:9") -> None:
     rect(slide, x, y, w, h, C["bg"], C["controlBorder"], radius=12, line_width=1.5, line_style="dashed")
-    bw = min(164, w - 32)
-    badge(slide, x + 18, y + 14, bw, 26, "待补充真实截图", C["accentBg"], C["navy"], 12.5)
-    if w >= 260:
-        text(slide, f"建议比例 {ratio}", x + w - 138, y + 17, 122, 20, size=11.5, color=C["muted"], align="right")
+    bw = min(184, w - 32)
+    badge(slide, x + 18, y + 14, bw, 28, "待补充真实截图", C["accentBg"], C["navy"], TYPE["badge"])
+    if w >= 280:
+        text(slide, f"建议比例 {ratio}", x + w - 160, y + 17, 142, 22, size=TYPE["footer"], color=C["muted"], align="right")
     mid_y = y + int(h * 0.44)
-    text(slide, title, x + 20, mid_y - 12, w - 40, 28, size=16.5, color=C["navy"], bold=True, align="center")
-    text(slide, hint, x + 24, mid_y + 22, w - 48, max(38, h - (mid_y - y) - 30), size=12.5, color=C["muted"], align="center")
+    text(slide, title, x + 20, mid_y - 16, w - 40, 32, size=TYPE["card_title"] + 1.5, color=C["navy"], bold=True, align="center")
+    text(slide, hint, x + 24, mid_y + 22, w - 48, max(44, h - (mid_y - y) - 30), size=TYPE["compact"], color=C["muted"], align="center")
 
 
 def style_slide(
@@ -469,14 +561,13 @@ def style_slide(
     footer_left: str = DEFAULT_FOOTER,
 ) -> None:
     set_slide_bg(slide, C["white"])
-    if ASSETS["logo_light"].is_file():
-        add_image_contain(slide, ASSETS["logo_light"], 64, 30, 148, 45)
-    text(slide, f"{section}  /  {slide_num:02d}", 880, 46, 336, 26, size=15, color=C["muted"], bold=True, align="right", warn_overflow=False)
-    rect(slide, 64, 94, 1152, 1, C["rule"])
-    text(slide, title, 64, 110, 1152, 48, size=34, color=C["ink"], bold=True, warn_overflow=False)
-    text(slide, sub, 64, 160, 1152, 28, size=16.5, color=C["muted"], warn_overflow=False)
-    text(slide, footer_left, 64, 680, 960, 22, size=13, color=C["muted"], warn_overflow=False)
-    text(slide, f"{slide_num:02d} / {total}", 1130, 680, 86, 22, size=13, color=C["muted"], align="right", warn_overflow=False)
+    add_brand_logo(slide, dark=False)
+    text(slide, f"{section}  /  {slide_num:02d}", 860, 44, 356, 28, size=TYPE["section"], color=C["muted"], bold=True, align="right", warn_overflow=False)
+    rect(slide, 64, 90, 1152, 1, C["rule"])
+    text(slide, title, 64, 102, 1152, 50, size=TYPE["title"], color=C["ink"], bold=True, auto_fit=True, warn_overflow=False)
+    text(slide, sub, 64, 154, 1152, 30, size=TYPE["subtitle"], color=C["muted"], auto_fit=True, warn_overflow=False)
+    text(slide, footer_left, 64, 678, 960, 24, size=TYPE["footer"], color=C["muted"], warn_overflow=False)
+    text(slide, f"{slide_num:02d} / {total}", 1120, 678, 96, 24, size=TYPE["footer"], color=C["muted"], align="right", warn_overflow=False)
     set_speaker_notes(slide, notes)
 
 
@@ -496,32 +587,30 @@ def divider_slide(
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
 ) -> None:
-    """Apply dark #203663 section divider slide with pre-baked translucent watermark (parity with JS kit)."""
+    """Apply dark #203663 section divider slide with mandatory reverse logo & translucent watermark."""
     set_slide_bg(slide, C["navy"])
-    if ASSETS["logo_dark"].is_file():
-        add_image_contain(slide, ASSETS["logo_dark"], 64, 30, 148, 45)
-    if ASSETS["watermark"].is_file():
-        add_image_contain(slide, ASSETS["watermark"], 860, 205, 340, 220)
-    text(slide, f"{section}  /  {slide_num:02d}", 880, 46, 336, 26, size=15, color=C["cool"], bold=True, align="right", warn_overflow=False)
-    rect(slide, 64, 94, 1152, 1, C["darkRule"])
-    text(slide, chapter_no, 64, 188, 160, 108, size=78, color=C["navyOnDark"], bold=True, warn_overflow=False)
-    text(slide, title, 280, 210, 640, 64, size=44, color=C["white"], bold=True, warn_overflow=False)
-    text(slide, sub, 280, 290, 760, 40, size=18, color=C["cool"], warn_overflow=False)
+    add_brand_logo(slide, dark=True)
+    add_watermark(slide, 860, 205, 340, 220)
+    text(slide, f"{section}  /  {slide_num:02d}", 860, 44, 356, 28, size=TYPE["section"], color=C["cool"], bold=True, align="right", warn_overflow=False)
+    rect(slide, 64, 90, 1152, 1, C["darkRule"])
+    text(slide, chapter_no, 64, 184, 168, 112, size=80, color=C["navyOnDark"], bold=True, warn_overflow=False)
+    text(slide, title, 280, 206, 660, 68, size=TYPE["divider_title"], color=C["white"], bold=True, auto_fit=True, warn_overflow=False)
+    text(slide, sub, 280, 288, 780, 44, size=20.0, color=C["cool"], warn_overflow=False)
     rect(slide, 280, 354, 56, 5, C["cyan"])
 
     if left_label and right_label:
-        panel(slide, 280, 420, 420, 130, C["darkCard"], C["darkRule"], 12)
-        text(slide, left_label, 304, 438, 372, 24, size=15, color=C["cool"], bold=True)
-        text(slide, left_body, 304, 472, 372, 64, size=13.5, color=C["cool"], line_spacing=1.24)
+        panel(slide, 280, 416, 420, 140, C["darkCard"], C["darkRule"], 12)
+        text(slide, left_label, 304, 434, 372, 26, size=TYPE["card_title"], color=C["cool"], bold=True)
+        text(slide, left_body, 304, 470, 372, 72, size=TYPE["body"], color=C["cool"], line_spacing=1.22)
 
-        text(slide, "→", 706, 468, 36, 30, size=22, color=C["cyan"], bold=True, align="center", vertical_alignment="middle", warn_overflow=False)
+        text(slide, "→", 706, 470, 36, 32, size=24, color=C["cyan"], bold=True, align="center", vertical_alignment="middle", warn_overflow=False)
 
-        panel(slide, 748, 420, 468, 130, C["blue"], "none", 12)
-        text(slide, right_label, 772, 438, 420, 24, size=15, color=C["white"], bold=True)
-        text(slide, right_body, 772, 472, 420, 64, size=13.5, color=C["white"], line_spacing=1.24)
+        panel(slide, 748, 416, 468, 140, C["blue"], "none", 12)
+        text(slide, right_label, 772, 434, 420, 26, size=TYPE["card_title"], color=C["white"], bold=True)
+        text(slide, right_body, 772, 470, 420, 72, size=TYPE["body"], color=C["white"], line_spacing=1.22)
 
-    text(slide, footer_left, 64, 680, 960, 22, size=13, color=C["cool"], warn_overflow=False)
-    text(slide, f"{slide_num:02d} / {total}", 1130, 680, 86, 22, size=13, color=C["cool"], align="right", warn_overflow=False)
+    text(slide, footer_left, 64, 678, 960, 24, size=TYPE["footer"], color=C["cool"], warn_overflow=False)
+    text(slide, f"{slide_num:02d} / {total}", 1120, 678, 96, 24, size=TYPE["footer"], color=C["cool"], align="right", warn_overflow=False)
     set_speaker_notes(slide, notes)
 
 
@@ -534,7 +623,7 @@ def kpi_card(
     metric: str,
     sub: str,
     w: float = 276,
-    h: float = 112,
+    h: float = 118,
     dark: bool = False,
     bar: str = C["blue"],
     tag_bg: str = C["blue"],
@@ -543,11 +632,11 @@ def kpi_card(
 ) -> None:
     panel(slide, x, y, w, h, C["navy"] if dark else C["pale"], "none" if dark else C["rule"], 10)
     rect(slide, x, y, w, 4, bar)
-    badge(slide, x + 14, y + 11, min(112, w - 64), 22, tag, tag_bg, tag_fg, 11)
+    badge(slide, x + 14, y + 10, min(132, w - 62), 24, tag, tag_bg, tag_fg, 13.5)
     if icon_svg:
-        icon_tile(slide, icon_svg, x + w - 40, y + 10, 26, C["darkCard"] if dark else C["white"], C["darkRule"] if dark else C["rule"], 6)
-    text(slide, metric, x + 14, y + 37, w - 28, 28, size=19.5, color=C["white"] if dark else C["navy"], bold=True, auto_fit=True)
-    text(slide, sub, x + 14, y + 68, w - 28, max(30, h - 74), size=11.0, color=C["cool"] if dark else C["muted"], line_spacing=1.18, spacing_after=3)
+        icon_tile(slide, icon_svg, x + w - 40, y + 9, 26, C["darkCard"] if dark else C["white"], C["darkRule"] if dark else C["rule"], 6)
+    text(slide, metric, x + 14, y + 38, w - 28, 30, size=TYPE["kpi"], color=C["white"] if dark else C["navy"], bold=True, auto_fit=True)
+    text(slide, sub, x + 14, y + 70, w - 28, max(36, h - 76), size=14.0, color=C["cool"] if dark else C["muted"], line_spacing=1.16, spacing_after=2)
 
 
 # =========================================================================
@@ -579,11 +668,12 @@ def add_vi_table(
     headers: list[str],
     rows: list[list[str]],
     col_widths: list[float] | None = None,
-    font_size: float = 11.5,
+    font_size: float = TYPE["compact"],
     bold_first_col: bool = True,
     bold_last_col: bool = False,
 ):
     """Insert a true native editable PowerPoint <a:tbl> styled with IDRL VI colors & Microsoft YaHei."""
+    eff_fs = max(MIN_READABLE_PX, float(font_size))
     n_rows = 1 + len(rows)
     n_cols = len(headers)
     shape = slide.shapes.add_table(n_rows, n_cols, px(x), px(y), px(w), px(h))
@@ -605,16 +695,16 @@ def add_vi_table(
         cell.fill.solid()
         cell.fill.fore_color.rgb = rgb(C["navy"])
         cell.vertical_anchor = MSO_ANCHOR.MIDDLE
-        cell.margin_left = px(10)
-        cell.margin_right = px(8)
-        cell.margin_top = px(4)
-        cell.margin_bottom = px(4)
+        cell.margin_left = px(8)
+        cell.margin_right = px(6)
+        cell.margin_top = px(3)
+        cell.margin_bottom = px(3)
         _set_cell_borders(cell, C["navy"])
         p = cell.text_frame.paragraphs[0]
         p.alignment = PP_ALIGN.LEFT
         r = p.add_run()
         r.text = str(h_txt)
-        r.font.size = Pt(font_size * 0.75)
+        r.font.size = Pt(eff_fs * 0.75)
         r.font.bold = True
         r.font.color.rgb = rgb(C["white"])
         _set_font_all_scripts(r.font, FONT)
@@ -627,16 +717,16 @@ def add_vi_table(
             cell.fill.solid()
             cell.fill.fore_color.rgb = rgb(bg_hex)
             cell.vertical_anchor = MSO_ANCHOR.MIDDLE
-            cell.margin_left = px(10)
-            cell.margin_right = px(8)
-            cell.margin_top = px(4)
-            cell.margin_bottom = px(4)
+            cell.margin_left = px(8)
+            cell.margin_right = px(6)
+            cell.margin_top = px(3)
+            cell.margin_bottom = px(3)
             _set_cell_borders(cell, C["rule"])
             p = cell.text_frame.paragraphs[0]
             p.alignment = PP_ALIGN.LEFT
             r = p.add_run()
             r.text = str(val)
-            r.font.size = Pt(font_size * 0.75)
+            r.font.size = Pt(eff_fs * 0.75)
             is_bold = (bold_first_col and ci == 0) or (bold_last_col and ci == n_cols - 1)
             r.font.bold = is_bold
             r.font.color.rgb = rgb(C["navy"] if (ci == 0 and bold_first_col) else (C["ink"] if is_bold else C["muted"]))
@@ -662,7 +752,7 @@ def _fix_positive_chart_ax_ids(chart) -> None:
 def _style_chart_common(chart, title: str | None, series_count: int) -> None:
     _fix_positive_chart_ax_ids(chart)
     chart.font.name = FONT
-    chart.font.size = Pt(9.5)
+    chart.font.size = Pt(11.0)
     chart.font.color.rgb = rgb(C["muted"])
     if title:
         chart.has_title = True
@@ -670,7 +760,7 @@ def _style_chart_common(chart, title: str | None, series_count: int) -> None:
         tf.text = title
         for p in tf.paragraphs:
             for r in p.runs:
-                r.font.size = Pt(11.5)
+                r.font.size = Pt(13.0)
                 r.font.bold = True
                 r.font.color.rgb = rgb(C["navy"])
                 _set_font_all_scripts(r.font, FONT)
@@ -682,14 +772,14 @@ def _style_chart_common(chart, title: str | None, series_count: int) -> None:
         chart.legend.position = XL_LEGEND_POSITION.TOP
         chart.legend.include_in_layout = False
         chart.legend.font.name = FONT
-        chart.legend.font.size = Pt(9)
+        chart.legend.font.size = Pt(11.0)
     else:
         chart.has_legend = False
 
     try:
         cat_ax = chart.category_axis
         cat_ax.tick_labels.font.name = FONT
-        cat_ax.tick_labels.font.size = Pt(9)
+        cat_ax.tick_labels.font.size = Pt(10.5)
         cat_ax.tick_labels.font.color.rgb = rgb(C["muted"])
         cat_ax.format.line.color.rgb = rgb(C["rule"])
     except Exception:
@@ -697,7 +787,7 @@ def _style_chart_common(chart, title: str | None, series_count: int) -> None:
     try:
         val_ax = chart.value_axis
         val_ax.tick_labels.font.name = FONT
-        val_ax.tick_labels.font.size = Pt(8.5)
+        val_ax.tick_labels.font.size = Pt(10.5)
         val_ax.tick_labels.font.color.rgb = rgb(C["muted"])
         val_ax.major_gridlines.format.line.color.rgb = rgb(C["rule"])
         val_ax.format.line.fill.background()
@@ -734,7 +824,7 @@ def add_vi_bar_chart(
     if show_values:
         dl = plot.data_labels
         dl.font.name = FONT
-        dl.font.size = Pt(8.5)
+        dl.font.size = Pt(10.5)
         dl.font.bold = True
         dl.font.color.rgb = rgb(C["navy"])
 
@@ -789,30 +879,28 @@ def build_cover_slide(
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
 ):
-    """Build a dark #203663 cover slide with 3 highlight cards."""
+    """Build a dark #203663 cover slide with mandatory reverse brand logo and 3 highlight cards."""
     s = add_blank_slide(prs)
     set_slide_bg(s, C["navy"])
-    if ASSETS["logo_dark"].is_file():
-        add_image_contain(s, ASSETS["logo_dark"], 64, 30, 148, 45)
-    if ASSETS["watermark"].is_file():
-        add_image_contain(s, ASSETS["watermark"], 840, 150, 360, 240)
-    text(s, f"{section}  /  01", 880, 46, 336, 26, size=15, color=C["cool"], bold=True, align="right", warn_overflow=False)
-    rect(s, 64, 94, 1152, 1, C["darkRule"])
-    badge(s, 64, 156, 250, 28, badge_text, C["cyan"], C["navy"], 12.5)
-    text(s, title, 64, 200, 820, 62, size=42, color=C["white"], bold=True, auto_fit=True)
-    text(s, subtitle, 64, 274, 880, 44, size=16.5, color=C["cool"], line_spacing=1.24)
+    add_brand_logo(s, dark=True)
+    add_watermark(s, 840, 146, 360, 240)
+    text(s, f"{section}  /  01", 860, 44, 356, 28, size=TYPE["section"], color=C["cool"], bold=True, align="right", warn_overflow=False)
+    rect(s, 64, 90, 1152, 1, C["darkRule"])
+    badge(s, 64, 146, 280, 30, badge_text, C["cyan"], C["navy"], 14.0)
+    text(s, title, 64, 192, 820, 66, size=TYPE["cover_title"], color=C["white"], bold=True, auto_fit=True)
+    text(s, subtitle, 64, 268, 860, 56, size=19.0, color=C["cool"], line_spacing=1.24)
     rect(s, 64, 336, 72, 5, C["cyan"])
 
     for i, (h, d, icon_id) in enumerate(cards[:3]):
         x = 64 + i * 392
-        panel(s, x, 396, 368, 206, C["darkCard"], C["darkRule"], 12)
-        rect(s, x, 396, 368, 4, C["blue"] if i == 1 else C["cyan"])
-        icon_tile(s, load_icon(icon_id, C["cyan"]), x + 20, 416, 34, "#17294d", C["darkRule"], 8)
-        text(s, h, x + 64, 418, 286, 28, size=15.5, color=C["white"], bold=True, vertical_alignment="middle")
-        text(s, d, x + 20, 466, 328, 120, size=12.4, color=C["cool"], line_spacing=1.24)
+        panel(s, x, 384, 368, 232, C["darkCard"], C["darkRule"], 12)
+        rect(s, x, 384, 368, 4, C["blue"] if i == 1 else C["cyan"])
+        icon_tile(s, load_icon(icon_id, C["cyan"]), x + 20, 404, 36, "#17294d", C["darkRule"], 8)
+        text(s, h, x + 66, 406, 284, 32, size=18.5, color=C["white"], bold=True, vertical_alignment="middle")
+        text(s, d, x + 20, 456, 328, 146, size=15.5, color=C["cool"], line_spacing=1.24)
 
-    text(s, footer_left, 64, 680, 960, 22, size=13, color=C["cool"], warn_overflow=False)
-    text(s, f"01 / {total}", 1130, 680, 86, 22, size=13, color=C["cool"], align="right", warn_overflow=False)
+    text(s, footer_left, 64, 678, 960, 24, size=TYPE["footer"], color=C["cool"], warn_overflow=False)
+    text(s, f"01 / {total}", 1120, 678, 96, 24, size=TYPE["footer"], color=C["cool"], align="right", warn_overflow=False)
     set_speaker_notes(s, notes)
     return s
 
@@ -841,31 +929,31 @@ def build_dual_matrix_slide(
     s = add_blank_slide(prs)
     style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left)
 
-    panel(s, 64, 198, 564, 430, C["pale"], C["rule"], 12)
-    rect(s, 64, 198, 564, 6, C["blue"])
-    badge(s, 84, 214, 152, 26, left_badge, C["blue"], C["white"], 12.2)
-    text(s, left_heading, 246, 214, 366, 26, size=16.5, color=C["navy"], bold=True, vertical_alignment="middle")
+    panel(s, 64, 194, 564, 438, C["pale"], C["rule"], 12)
+    rect(s, 64, 194, 564, 6, C["blue"])
+    badge(s, 84, 210, 166, 28, left_badge, C["blue"], C["white"], 13.8)
+    text(s, left_heading, 260, 210, 352, 28, size=18.0, color=C["navy"], bold=True, vertical_alignment="middle", auto_fit=True)
     for i, (icon_id, h, d) in enumerate(left_items[:4]):
-        y = 254 + i * 76
-        panel(s, 84, y, 524, 66, C["white"], C["rule"], 8)
-        icon_tile(s, load_icon(icon_id, C["blue"]), 96, y + 15, 36, C["pale"], C["rule"], 8)
-        text(s, h, 144, y + 10, 450, 22, size=14.8, color=C["navy"], bold=True)
-        text(s, d, 144, y + 36, 450, 20, size=11.8, color=C["muted"])
-    panel(s, 84, 564, 524, 48, C["accentBg"], C["blue"], 8, 1)
-    text(s, left_footer, 98, 564, 496, 48, size=12.6, color=C["navy"], bold=True, vertical_alignment="middle")
+        y = 250 + i * 78
+        panel(s, 84, y, 524, 68, C["white"], C["rule"], 8)
+        icon_tile(s, load_icon(icon_id, C["blue"]), 96, y + 15, 38, C["pale"], C["rule"], 8)
+        text(s, h, 146, y + 8, 450, 24, size=16.5, color=C["navy"], bold=True)
+        text(s, d, 146, y + 36, 450, 24, size=14.4, color=C["muted"])
+    panel(s, 84, 566, 524, 50, C["accentBg"], C["blue"], 8, 1)
+    text(s, left_footer, 98, 566, 496, 50, size=14.8, color=C["navy"], bold=True, vertical_alignment="middle", auto_fit=True)
 
-    panel(s, 652, 198, 564, 430, C["navy"], "none", 12)
-    rect(s, 652, 198, 564, 6, C["cyan"])
-    badge(s, 672, 214, 152, 26, right_badge, C["cyan"], C["navy"], 12.2)
-    text(s, right_heading, 834, 214, 366, 26, size=16.5, color=C["white"], bold=True, vertical_alignment="middle")
+    panel(s, 652, 194, 564, 438, C["navy"], "none", 12)
+    rect(s, 652, 194, 564, 6, C["cyan"])
+    badge(s, 672, 210, 166, 28, right_badge, C["cyan"], C["navy"], 13.8)
+    text(s, right_heading, 848, 210, 352, 28, size=18.0, color=C["white"], bold=True, vertical_alignment="middle", auto_fit=True)
     for i, (icon_id, h, d) in enumerate(right_items[:4]):
-        y = 254 + i * 76
-        panel(s, 672, y, 524, 66, C["darkCard"], C["darkRule"], 8)
-        icon_tile(s, load_icon(icon_id, C["cyan"]), 684, y + 15, 36, "#1c3057", C["darkRule"], 8)
-        text(s, h, 732, y + 10, 450, 22, size=14.8, color=C["white"], bold=True)
-        text(s, d, 732, y + 36, 450, 20, size=11.8, color=C["cool"])
-    panel(s, 672, 564, 524, 48, C["blue"], "none", 8)
-    text(s, right_footer, 686, 564, 496, 48, size=12.6, color=C["white"], bold=True, vertical_alignment="middle")
+        y = 250 + i * 78
+        panel(s, 672, y, 524, 68, C["darkCard"], C["darkRule"], 8)
+        icon_tile(s, load_icon(icon_id, C["cyan"]), 684, y + 15, 38, "#1c3057", C["darkRule"], 8)
+        text(s, h, 734, y + 8, 450, 24, size=16.5, color=C["white"], bold=True)
+        text(s, d, 734, y + 36, 450, 24, size=14.4, color=C["cool"])
+    panel(s, 672, 566, 524, 50, C["blue"], "none", 8)
+    text(s, right_footer, 686, 566, 496, 50, size=14.8, color=C["white"], bold=True, vertical_alignment="middle", auto_fit=True)
 
     foot(s, takeaway)
     return s
@@ -893,30 +981,30 @@ def build_four_layer_arch_slide(
     for i, lbl in enumerate(evolution_steps[:3]):
         bg, fg, bd = step_styles[i]
         x = 64 + i * 394
-        panel(s, x, 198, 364, 34, bg, bd, 8)
-        text(s, lbl, x + 8, 198, 348, 34, size=12.8, color=fg, bold=True, align="center", vertical_alignment="middle")
+        panel(s, x, 192, 364, 34, bg, bd, 8)
+        text(s, lbl, x + 8, 192, 348, 34, size=14.8, color=fg, bold=True, align="center", vertical_alignment="middle", auto_fit=True)
         if i < 2:
-            text(s, "→", x + 366, 198, 26, 34, size=18, color=C["blue"], bold=True, align="center", vertical_alignment="middle", warn_overflow=False)
+            text(s, "→", x + 366, 192, 26, 34, size=20, color=C["blue"], bold=True, align="center", vertical_alignment="middle", warn_overflow=False)
 
-    layer_ys = [244, 342, 442, 540]
-    layer_hs = [86, 88, 86, 86]
+    layer_ys = [238, 338, 438, 538]
+    layer_hs = [88, 90, 88, 88]
     for li, layer in enumerate(layers[:4]):
         ly, lh = layer_ys[li], layer_hs[li]
         dark = bool(layer.get("dark", li == 1))
         panel(s, 64, ly, 1152, lh, C["navy"] if dark else C["pale"], "none" if dark else C["rule"], 12)
-        badge(s, 514, ly - 10, 252, 22, layer["pill"], C["blue"] if dark else C["navy"], C["white"], 11)
+        badge(s, 496, ly - 10, 288, 24, layer["pill"], C["blue"] if dark else C["navy"], C["white"], 13.5)
         for ci, (h, d, icon_id) in enumerate(layer["cards"][:3]):
             cx = 82 + ci * 380
             cy = ly + 18
-            panel(s, cx, cy, 356, lh - 28, C["darkCard"] if dark else C["white"], C["darkRule"] if dark else C["rule"], 8)
-            icon_tile(s, load_icon(icon_id, C["cyan"] if dark else C["blue"]), cx + 12, cy + 12, 32, "#17294d" if dark else C["pale"], C["darkRule"] if dark else C["rule"], 7)
-            text(s, h, cx + 54, cy + 8, 290, 22, size=13.5, color=C["white"] if dark else C["navy"], bold=True)
-            text(s, d, cx + 54, cy + 32, 290, 20, size=11.2, color=C["cool"] if dark else C["muted"])
+            panel(s, cx, cy, 356, lh - 26, C["darkCard"] if dark else C["white"], C["darkRule"] if dark else C["rule"], 8)
+            icon_tile(s, load_icon(icon_id, C["cyan"] if dark else C["blue"]), cx + 12, cy + 13, 34, "#17294d" if dark else C["pale"], C["darkRule"] if dark else C["rule"], 7)
+            text(s, h, cx + 56, cy + 6, 290, 24, size=16.0, color=C["white"] if dark else C["navy"], bold=True, auto_fit=True)
+            text(s, d, cx + 56, cy + 33, 290, 24, size=14.0, color=C["cool"] if dark else C["muted"], auto_fit=True)
             if dark and ci < 2:
-                text(s, "→", cx + 357, cy + 16, 22, 26, size=16, color=C["cyan"], bold=True, align="center", vertical_alignment="middle", warn_overflow=False)
+                text(s, "→", cx + 357, cy + 16, 22, 28, size=18, color=C["cyan"], bold=True, align="center", vertical_alignment="middle", warn_overflow=False)
         if li < 3:
-            text(s, "↓", 260, ly + lh - 2, 24, 16, size=13, color=C["navy"], bold=True, align="center", warn_overflow=False)
-            text(s, "↓", 996, ly + lh - 2, 24, 16, size=13, color=C["navy"], bold=True, align="center", warn_overflow=False)
+            text(s, "↓", 260, ly + lh - 3, 24, 16, size=14, color=C["navy"], bold=True, align="center", warn_overflow=False, allow_small=True)
+            text(s, "↓", 996, ly + lh - 3, 24, 16, size=14, color=C["navy"], bold=True, align="center", warn_overflow=False, allow_small=True)
 
     foot(s, takeaway)
     return s
@@ -950,37 +1038,37 @@ def build_impact_bento_slide(
         tbg = k.get("tag_bg", C["cyan"] if dark else bar)
         tfg = k.get("tag_fg", C["navy"] if dark else C["white"])
         ic = load_icon(k["icon"], C["cyan"] if dark else bar) if k.get("icon") else None
-        kpi_card(s, x=64 + i * 292, y=192, tag=k["tag"], metric=k["metric"], sub=k["sub"], dark=dark, bar=bar, tag_bg=tbg, tag_fg=tfg, icon_svg=ic)
+        kpi_card(s, x=64 + i * 292, y=190, tag=k["tag"], metric=k["metric"], sub=k["sub"], dark=dark, bar=bar, tag_bg=tbg, tag_fg=tfg, icon_svg=ic)
 
-    panel(s, 64, 316, 708, 316, C["pale"], C["rule"], 12)
-    rect(s, 64, 316, 708, 4, C["blue"])
-    badge(s, 80, 328, 232, 22, table_badge, C["navy"], C["white"], 11)
+    panel(s, 64, 318, 708, 316, C["pale"], C["rule"], 12)
+    rect(s, 64, 318, 708, 4, C["blue"])
+    badge(s, 80, 328, 264, 24, table_badge, C["navy"], C["white"], 13.5)
     add_vi_table(
         s,
         x=78,
-        y=356,
+        y=358,
         w=680,
-        h=264,
+        h=266,
         headers=table_headers,
         rows=table_rows,
-        col_widths=[1.0, 1.9, 2.8],
-        font_size=11.0,
+        col_widths=[1.08, 1.82, 2.9],
+        font_size=14.2,
         bold_first_col=True,
         bold_last_col=True,
     )
 
-    panel(s, 788, 316, 428, 316, C["navy"], "none", 12)
-    rect(s, 788, 316, 428, 4, C["cyan"])
-    icon_tile(s, load_icon("zap", C["cyan"]), 804, 326, 26, C["darkCard"], C["darkRule"], 6)
-    badge(s, 838, 328, 178, 22, right_badge, C["cyan"], C["navy"], 11)
+    panel(s, 788, 318, 428, 316, C["navy"], "none", 12)
+    rect(s, 788, 318, 428, 4, C["cyan"])
+    icon_tile(s, load_icon("zap", C["cyan"]), 804, 327, 26, C["darkCard"], C["darkRule"], 6)
+    badge(s, 838, 328, 204, 24, right_badge, C["cyan"], C["navy"], 13.5)
     accent_cycle = [C["cyan"], "#8eb2df", "#67d5a8", "#f0c36d"]
     for i, (h, d, *rest) in enumerate(right_cards[:4]):
         bar_c = rest[0] if rest else accent_cycle[i % len(accent_cycle)]
-        y = 360 + i * 66
-        panel(s, 804, y, 396, 58, C["darkCard"], C["darkRule"], 8)
-        rect(s, 804, y, 4, 58, bar_c)
-        text(s, h, 818, y + 6, 372, 18, size=12.8, color=C["white"], bold=True)
-        text(s, d, 818, y + 25, 372, 30, size=11.0, color=C["cool"], line_spacing=1.18)
+        y = 359 + i * 67
+        panel(s, 804, y, 396, 60, C["darkCard"], C["darkRule"], 8)
+        rect(s, 804, y, 4, 60, bar_c)
+        text(s, h, 818, y + 4, 374, 22, size=15.0, color=C["white"], bold=True)
+        text(s, d, 818, y + 26, 374, 32, size=14.0, color=C["cool"], line_spacing=1.14, auto_fit=True)
 
     foot(s, takeaway)
     return s
@@ -1011,34 +1099,34 @@ def build_reflection_guardrail_slide(
     accents = [C["blue"], C["navy"], C["cyan"], C["success"]]
     for i, item in enumerate(bottlenecks[:4]):
         col, row = i % 2, i // 2
-        x, y = 64 + col * 370, 198 + row * 220
+        x, y = 64 + col * 370, 194 + row * 222
         acc = item.get("accent", accents[i])
-        panel(s, x, y, 354, 206, C["pale"], C["rule"], 12)
+        panel(s, x, y, 354, 210, C["pale"], C["rule"], 12)
         rect(s, x, y, 354, 5, acc)
-        badge(s, x + 16, y + 14, 118, 22, item["num"], C["white"], C["navy"] if acc == C["cyan"] else acc, 11)
+        badge(s, x + 16, y + 12, 134, 24, item["num"], C["white"], C["navy"] if acc == C["cyan"] else acc, 13.5)
         if item.get("icon"):
-            icon_tile(s, load_icon(item["icon"], C["navy"] if acc == C["cyan"] else acc), x + 310, y + 12, 28, C["white"], C["rule"], 7)
-        text(s, item["title"], x + 16, y + 42, 322, 24, size=15.8, color=C["navy"], bold=True)
-        text(s, item["pain"], x + 16, y + 72, 322, 46, size=12.2, color=C["muted"], line_spacing=1.24)
-        panel(s, x + 16, y + 126, 322, 66, C["white"], acc, 8, 1.1)
-        text(s, item["fix"], x + 26, y + 132, 302, 54, size=12.2, color=C["ink"], line_spacing=1.24)
+            icon_tile(s, load_icon(item["icon"], C["navy"] if acc == C["cyan"] else acc), x + 310, y + 11, 28, C["white"], C["rule"], 7)
+        text(s, item["title"], x + 16, y + 40, 322, 26, size=17.5, color=C["navy"], bold=True)
+        text(s, item["pain"], x + 16, y + 70, 322, 50, size=14.4, color=C["muted"], line_spacing=1.20)
+        panel(s, x + 16, y + 126, 322, 72, C["white"], acc, 8, 1.1)
+        text(s, item["fix"], x + 26, y + 132, 302, 60, size=14.4, color=C["ink"], line_spacing=1.20)
 
-    panel(s, 808, 198, 408, 426, C["navy"], "none", 12)
-    rect(s, 808, 198, 408, 5, C["cyan"])
-    icon_tile(s, load_icon("shield-check", C["cyan"]), 826, 214, 30, C["darkCard"], C["darkRule"], 8)
-    badge(s, 864, 217, 184, 24, guardrail_badge, C["cyan"], C["navy"], 11.4)
-    text(s, guardrail_title, 826, 254, 372, 26, size=18, color=C["white"], bold=True)
+    panel(s, 808, 194, 408, 432, C["navy"], "none", 12)
+    rect(s, 808, 194, 408, 5, C["cyan"])
+    icon_tile(s, load_icon("shield-check", C["cyan"]), 826, 210, 30, C["darkCard"], C["darkRule"], 8)
+    badge(s, 864, 212, 206, 26, guardrail_badge, C["cyan"], C["navy"], 13.5)
+    text(s, guardrail_title, 826, 248, 372, 28, size=19.5, color=C["white"], bold=True)
 
-    panel(s, 826, 288, 372, 70, C["darkCard"], C["darkRule"], 8)
-    text(s, principle_title, 840, 296, 344, 18, size=12.5, color=C["cyan"], bold=True)
-    text(s, principle_body, 840, 318, 344, 36, size=11.8, color=C["cool"], line_spacing=1.22)
+    panel(s, 826, 282, 372, 76, C["darkCard"], C["darkRule"], 8)
+    text(s, principle_title, 840, 288, 344, 22, size=14.8, color=C["cyan"], bold=True)
+    text(s, principle_body, 840, 312, 344, 42, size=14.0, color=C["cool"], line_spacing=1.18)
 
     for i, (lvl, desc, bar_col) in enumerate(tiers[:3]):
-        y = 370 + i * 78
-        panel(s, 826, y, 372, 68, "#17294d", C["darkRule"], 8)
-        rect(s, 826, y, 5, 68, bar_col)
-        text(s, lvl, 842, y + 8, 344, 20, size=13.5, color=C["white"], bold=True)
-        text(s, desc, 842, y + 30, 344, 34, size=11.6, color=C["cool"], line_spacing=1.22)
+        y = 368 + i * 82
+        panel(s, 826, y, 372, 72, "#17294d", C["darkRule"], 8)
+        rect(s, 826, y, 5, 72, bar_col)
+        text(s, lvl, 842, y + 6, 344, 22, size=15.5, color=C["white"], bold=True)
+        text(s, desc, 842, y + 30, 344, 38, size=14.0, color=C["cool"], line_spacing=1.18)
 
     foot(s, takeaway)
     return s
@@ -1060,36 +1148,35 @@ def build_roadmap_slide(
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
 ):
-    """Build a dark #203663 3-horizon closing roadmap slide."""
+    """Build a dark #203663 3-horizon closing roadmap slide with mandatory reverse brand logo."""
     s = add_blank_slide(prs)
     set_slide_bg(s, C["navy"])
-    if ASSETS["logo_dark"].is_file():
-        add_image_contain(s, ASSETS["logo_dark"], 64, 30, 148, 45)
-    text(s, f"{section}  /  {slide_num:02d}", 880, 46, 336, 26, size=15, color=C["cool"], bold=True, align="right", warn_overflow=False)
-    rect(s, 64, 94, 1152, 1, C["darkRule"])
-    text(s, title, 64, 110, 1152, 48, size=33, color=C["white"], bold=True, warn_overflow=False)
-    text(s, sub, 64, 160, 1152, 28, size=16, color=C["cool"], warn_overflow=False)
+    add_brand_logo(s, dark=True)
+    text(s, f"{section}  /  {slide_num:02d}", 860, 44, 356, 28, size=TYPE["section"], color=C["cool"], bold=True, align="right", warn_overflow=False)
+    rect(s, 64, 90, 1152, 1, C["darkRule"])
+    text(s, title, 64, 102, 1152, 50, size=TYPE["title"], color=C["white"], bold=True, auto_fit=True, warn_overflow=False)
+    text(s, sub, 64, 154, 1152, 30, size=TYPE["subtitle"], color=C["cool"], auto_fit=True, warn_overflow=False)
 
     for i, m in enumerate(horizons[:3]):
         x = 64 + i * 392
         is_mid = i == 1
-        panel(s, x, 206, 368, 204, C["blue"] if is_mid else C["darkCard"], "none" if is_mid else C["darkRule"], 14)
-        badge(s, x + 22, 224, 166, 26, m["badge"], C["cyan"], C["navy"], 11.6)
-        text(s, m["title"], x + 22, 260, 324, 30, size=21.5, color=C["white"], bold=True)
-        text(s, m["bullets"], x + 22, 300, 324, 96, size=12.6, color=C["white"] if is_mid else C["cool"], line_spacing=1.24, spacing_after=6)
+        panel(s, x, 198, 368, 214, C["blue"] if is_mid else C["darkCard"], "none" if is_mid else C["darkRule"], 14)
+        badge(s, x + 22, 214, 186, 28, m["badge"], C["cyan"], C["navy"], 13.8)
+        text(s, m["title"], x + 22, 250, 324, 34, size=23.0, color=C["white"], bold=True)
+        text(s, m["bullets"], x + 22, 292, 324, 110, size=15.5, color=C["white"] if is_mid else C["cool"], line_spacing=1.22, spacing_after=5)
 
-    rect(s, 64, 430, 1152, 1, C["darkRule"])
-    text(s, commitments_title, 64, 446, 1152, 26, size=17, color=C["cyan"], bold=True)
+    rect(s, 64, 428, 1152, 1, C["darkRule"])
+    text(s, commitments_title, 64, 442, 1152, 28, size=18.5, color=C["cyan"], bold=True)
     for i, (icon_id, h, d) in enumerate(commitments[:3]):
         x = 64 + i * 392
-        icon_tile(s, load_icon(icon_id, C["cyan"]), x, 482, 26, C["darkCard"], C["darkRule"], 7)
-        text(s, h, x + 36, 482, 332, 26, size=14.5, color=C["white"], bold=True, vertical_alignment="middle")
-        text(s, d, x, 516, 368, 72, size=12.6, color=C["cool"], line_spacing=1.24)
+        icon_tile(s, load_icon(icon_id, C["cyan"]), x, 480, 28, C["darkCard"], C["darkRule"], 7)
+        text(s, h, x + 38, 480, 330, 28, size=16.5, color=C["white"], bold=True, vertical_alignment="middle")
+        text(s, d, x, 514, 368, 76, size=14.6, color=C["cool"], line_spacing=1.22)
 
-    text(s, closing_line, 64, 608, 720, 30, size=19.5, color=C["white"], bold=True)
-    text(s, motto, 796, 614, 420, 22, size=12.5, color=C["cool"], align="right", warn_overflow=False)
-    text(s, footer_left, 64, 680, 960, 22, size=13, color=C["cool"], warn_overflow=False)
-    text(s, f"{slide_num:02d} / {total}", 1130, 680, 86, 22, size=13, color=C["cool"], align="right", warn_overflow=False)
+    text(s, closing_line, 64, 606, 700, 32, size=20.5, color=C["white"], bold=True, auto_fit=True)
+    text(s, motto, 772, 612, 444, 24, size=14.0, color=C["cool"], align="right", warn_overflow=False)
+    text(s, footer_left, 64, 678, 960, 24, size=TYPE["footer"], color=C["cool"], warn_overflow=False)
+    text(s, f"{slide_num:02d} / {total}", 1120, 678, 96, 24, size=TYPE["footer"], color=C["cool"], align="right", warn_overflow=False)
     set_speaker_notes(s, notes)
     return s
 
