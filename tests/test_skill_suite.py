@@ -215,6 +215,51 @@ class IdlDeckCraftSuite(unittest.TestCase):
                 "Slide with brand logo and floored readable fonts must PASS audit_deck",
             )
 
+    def test_07_v14_all_eight_native_charts_and_builders(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="idrl_charts_") as tmp:
+            deck_path = Path(tmp) / "charts-showcase.pptx"
+            res = subprocess.run(
+                [sys.executable, str(EXAMPLES_DIR / "sample_charts_showcase.py"), str(deck_path)],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertTrue(deck_path.is_file(), res.stdout + res.stderr)
+
+            # Audit all 8 slides: 8/8 logos, >= 10 native charts, zero negative axIds, readable fonts
+            code = audit_deck.audit_pptx(
+                pptx_path=str(deck_path),
+                expected_slides=8,
+                expected_videos=[],
+                forbid_terms=[],
+                require_font="Microsoft YaHei",
+                expect_placeholders=0,
+                check_page_stamps=True,
+                check_repo_urls=True,
+                min_charts=10,
+            )
+            self.assertEqual(code, 0, "8-slide v1.4 native charts showcase must pass full audit with 0 issues")
+
+            # Verify key OOXML chart tags across the 10 generated chart parts
+            with zipfile.ZipFile(deck_path, "r") as zf:
+                chart_xmls = [
+                    zf.read(n).decode("utf-8")
+                    for n in zf.namelist()
+                    if n.startswith("ppt/charts/chart") and n.endswith(".xml")
+                ]
+                self.assertEqual(len(chart_xmls), 10)
+                joined = "\n".join(chart_xmls)
+                for expected_tag in (
+                    "<c:barChart",
+                    "<c:lineChart",
+                    "<c:doughnutChart",
+                    "<c:radarChart",
+                    "<c:scatterChart",
+                    "<c:bubbleChart",
+                    "<c:areaChart",
+                ):
+                    self.assertIn(expected_tag, joined, f"Missing native OOXML chart tag: {expected_tag}")
+
 
 if __name__ == "__main__":
     unittest.main()

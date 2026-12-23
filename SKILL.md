@@ -19,7 +19,8 @@ Produce *fact-grounded*, *native-editable*, *audit-clean* presentations for lead
 >    - Card Heading: `TYPE["card_title"]` (`17.5px = 13.1pt`) | Body / Bullets: **`TYPE["body"]` (`16px = 12pt`)**
 >    - Dense Table / Compact Card: **`TYPE["compact"]` (`14.5px = 10.9pt`)** | Footer: `TYPE["footer"]` (`14px = 10.5pt`)
 >    - **Rule for tight space**: If text overflows at `≥ 14.5px` (`10.9pt`), **CUT words and move detail to `speakerNotes`** — NEVER shrink body text below `14px` (`10.5pt`)! `text()` enforces a `14px` floor automatically and `audit_deck.py` FAILS decks with `< 10.0pt` runs or `< 10.5pt` median body text.
-> 4. **ALWAYS pass `scripts/audit_deck.py` before handoff** — it now enforces `Logos=N/N` (Cover + every slide), `MinFontPt >= 10.0`, and `MedianBodyPt >= 10.5` by default!
+> 4. **USE NATIVE CHARTS WHENEVER DATA EXISTS — NEVER default to plain text-card walls when ≥3 comparable metrics appear!** Pick from the 8 native editable PowerPoint charts (`bar`/`hbar` with `highlight_index`, `stacked`/`stacked_100`, `line`, `combo` dual-axis, `donut` with center KPI, `radar`, `scatter`/`bubble`, `area`, `waterfall`) and wrap them in the 3 Chart-First builders (`build_chart_insight_slide`, `build_dual_chart_slide`, `build_kpi_chart_dashboard_slide`). Respect data caps (≤3 series for line/radar, ≤8 categories for bar, ≤5 slices for donut).
+> 5. **ALWAYS pass `scripts/audit_deck.py` before handoff** — it enforces `Logos=N/N` (Cover + every slide), `Charts=N` (unsigned `axId` & chart font size), `MinFontPt >= 10.0`, and `MedianBodyPt >= 10.5` by default!
 
 ## Self-Contained Assets, References & Scripts
 
@@ -28,9 +29,9 @@ Produce *fact-grounded*, *native-editable*, *audit-clean* presentations for lead
 - **Narrative arc, collaboration guardrails, leadership tone & timed scripts**: [references/content-and-narrative.md](references/content-and-narrative.md)
 - **PowerPoint OOXML traps, native MP4 embedding & safe deck merging**: [references/ooxml-engineering.md](references/ooxml-engineering.md)
 - **Offline deployment profile**: [DEPENDENCIES.md](DEPENDENCIES.md) & [requirements.txt](requirements.txt) (100% open-source, cross-platform Windows / Kylin / Ubuntu, zero proprietary runtimes required)
-- **Runnable examples**: [examples/sample_showcase_deck.py](examples/sample_showcase_deck.py) (6-slide full v1.2 showcase: declarative builders + native charts + native tables), [examples/sample_impact_slide.py](examples/sample_impact_slide.py), [examples/sample-deck-outline.md](examples/sample-deck-outline.md)
+- **Runnable examples**: [examples/sample_charts_showcase.py](examples/sample_charts_showcase.py) (8-slide native chart showcase covering all 8 chart families, Light/Dark themes & 3 Chart-First builders), [examples/sample_showcase_deck.py](examples/sample_showcase_deck.py) (6-slide executive showcase), [examples/sample_impact_slide.py](examples/sample_impact_slide.py), [examples/sample-deck-outline.md](examples/sample-deck-outline.md)
 - **Executable scripts** (all relative-path & cross-platform):
-  - [scripts/idrl_slide_kit.py](scripts/idrl_slide_kit.py) — **Pure open-source Python VI engine** (`python-pptx` + `Pillow`): 6 declarative slide builders, native editable tables & charts, dual SVG + tinted PNG fallback, and preflight overflow warnings
+  - [scripts/idrl_slide_kit.py](scripts/idrl_slide_kit.py) & [scripts/idrl_charts.py](scripts/idrl_charts.py) — **Pure open-source Python VI & Chart engine** (`python-pptx` + `Pillow`): 9 declarative slide builders (6 core + 3 Chart-First), 8 native editable PowerPoint chart families (Light/Dark themes), native tables, dual SVG + tinted PNG fallback, mandatory `add_brand_logo`, and `14px` readable font floor
   - [scripts/ingest_pptx.py](scripts/ingest_pptx.py) — One-command legacy PPTX unpacker (Markdown outline, JSON manifest, tables, notes, and dimensioned media/videos)
   - [scripts/sync_notes.py](scripts/sync_notes.py) — Bidirectional Markdown speaker script ↔ PPTX `notesSlides` sync, diff, and export CLI (Python stdlib, zero deps)
   - [scripts/search_icons.py](scripts/search_icons.py) — Lightweight Chinese/English fuzzy icon finder CLI (keeps Agent context lean)
@@ -68,7 +69,7 @@ Read [references/content-and-narrative.md](references/content-and-narrative.md) 
 
 Read [references/visual-system.md](references/visual-system.md).
 
-1. Build slides using [scripts/idrl_slide_kit.py](scripts/idrl_slide_kit.py) (preferring its 6 declarative slide builders, `TYPE` readable type scale, `add_brand_logo()`, native `add_vi_table()` / `add_vi_bar_chart()` / `add_vi_line_chart()`, and [scripts/search_icons.py](scripts/search_icons.py) for icon lookup), keeping `Microsoft YaHei` across all text, tables, and charts on the `1280×720` grid. Resolve any `[FONT FLOOR]` or `[OVERFLOW WARN]` preflight alerts by tightening copy into `speakerNotes` rather than shrinking font sizes.
+1. Build slides using [scripts/idrl_slide_kit.py](scripts/idrl_slide_kit.py) (preferring its 9 declarative slide builders, `TYPE` readable type scale, `add_brand_logo()`, native `add_vi_table()`, the 8 native editable chart builders in [scripts/idrl_charts.py](scripts/idrl_charts.py), and [scripts/search_icons.py](scripts/search_icons.py) for icon lookup), keeping `Microsoft YaHei` across all text, tables, and charts on the `1280×720` grid. Resolve any `[FONT FLOOR]` or `[OVERFLOW WARN]` preflight alerts by tightening copy into `speakerNotes` rather than shrinking font sizes.
 2. Author architecture diagrams, timelines, comparison tables, and KPI cards as **native editable PowerPoint shapes, SVG icons, and tables**. When exploring a complex conceptual visual with an AI image generator first, specify 2K aspect-matched dimensions and convert final diagrams into native editable PPT shapes when editability is required.
 3. Keep user-curated screenshots and placeholder slots untouched unless explicitly instructed to replace them. Keep visible slides free of raw GitHub/GitLab URLs.
 

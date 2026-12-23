@@ -26,8 +26,10 @@ jobs:
       - name: Run full unittest regression suite
         run: python -m unittest discover -s tests -v
 
-      - name: Verify pure-Python showcase build & strict OOXML audit
+      - name: Verify pure-Python showcase & v1.4 charts build + strict OOXML audit
         run: |
           python examples/sample_showcase_deck.py /tmp/ci-showcase.pptx
           python scripts/audit_deck.py /tmp/ci-showcase.pptx --expected-slides 6 --require-font "Microsoft YaHei"
+          python examples/sample_charts_showcase.py /tmp/ci-charts.pptx
+          python scripts/audit_deck.py /tmp/ci-charts.pptx --expected-slides 8 --require-font "Microsoft YaHei" --min-charts 10
           python scripts/search_icons.py --query "战斗机 卫星 量子" --limit 6

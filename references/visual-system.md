@@ -65,7 +65,27 @@ foot(s, "核心结论：字号清晰、留白充足、每页自动携带品牌 L
 save_deck(prs, "out.pptx")
 ```
 
-## 4. Proven Slide Archetypes
+## 4. Proven Slide Archetypes (9 Declarative Builders in `idrl_slide_kit.py`)
+
+**Chart-First Executive Builders (Prefer whenever ≥3 metrics/trends/benchmarks exist)**:
+- **`build_chart_insight_slide()`**: Left 62% framed native chart (any of the 8 types, Light or Dark) + Right 38% dark hero KPI conclusion + 2–3 insight cards.
+- **`build_dual_chart_slide()`**: Side-by-side dual native charts (independently Light/Dark) with bottom analytical caption bars.
+- **`build_kpi_chart_dashboard_slide()`**: Top 4 KPI cards + Bottom Left main chart (61%) + Right secondary dark/light chart (39%).
+
+**Data-to-Chart Selection Matrix (Mandatory — Never Turn Numeric Comparisons Into Plain Text Cards)**:
+
+| Data Pattern | Native Chart (`spec["type"]`) | Best For | Density Cap |
+| :--- | :--- | :--- | :--- |
+| Ranking / spotlight top item | `bar` / `hbar` (`highlight_index`) | Project commits, error comparison, Top-N counts | ≤ 8 bars |
+| Composition / share shift | `stacked` / `stacked_100` | Budget mix, AI vs human code share, compute split | ≤ 4 stacks × 6 cats |
+| Scale + rate / dual metric | `combo` (dual-axis bar + line) | Releases vs defect drop, tools vs cycle compression | ≤ 8 periods, ≤ 3 series |
+| Single KPI / proportion | `donut` (`center_metric`) | `97.6%` accuracy, pass rate, source breakdown | ≤ 5 slices |
+| Multi-dimensional benchmark | `radar` (filled translucent) | LLM comparison (`DeepSeek/GLM/Qwen`), multi-metric eval | 5–6 axes, ≤ 3 series |
+| Trade-off / ROI quadrant | `scatter` / `bubble` | Pareto frontier (accuracy vs latency), ROI portfolio | ≤ 4 groups |
+| Cumulative growth trend | `area` / `stacked_area` | Cumulative skills/algorithms, saved hours curve | ≤ 3 series |
+| Step-by-step bridge reduction | `waterfall` (Office 2016–365 safe) | Cycle compression (`120天 → 6天`), cost/time breakdown | ≤ 7 steps |
+
+**Structural & Narrative Builders**:
 
 1. **Dark Cover / Section Divider (`dividerSlide`)**: `#203663` background, oversized numeral (`01`, `02`), pre-baked 13% alpha watermark (`assets/symbol-watermark-13pct.png`), and bottom 2-card "Old Approach → New Paradigm" contrast bar.
 2. **4-Layer Native Architecture Stack**: Horizontal progression (`1.0 → 2.0 → 3.0`) over 4 stacked full-width containers with centered pill headers, 24×24 outline SVG icon tiles, vertical arrows, and `#203663` emphasis on the core orchestration tier.

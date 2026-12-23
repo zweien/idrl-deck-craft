@@ -26,6 +26,7 @@ import zipfile
 NS = {
     "p": "http://schemas.openxmlformats.org/presentationml/2006/main",
     "a": "http://schemas.openxmlformats.org/drawingml/2006/main",
+    "c": "http://schemas.openxmlformats.org/drawingml/2006/chart",
     "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
     "p14": "http://schemas.microsoft.com/office/powerpoint/2010/main",
 }
@@ -90,6 +91,7 @@ def audit_pptx(
     check_logos: bool = True,
     min_font_pt: float = 10.0,
     min_median_body_pt: float = 10.5,
+    min_charts: int = 0,
 ) -> int:
     issues: list[str] = []
     videos_found: list[tuple[int, dict[str, bool]]] = []
@@ -97,6 +99,7 @@ def audit_pptx(
     broken_links = 0
     placeholder_hits = 0
     logos_present = 0
+    charts_count = 0
     non_matching_fonts: dict[str, int] = {}
     all_font_pts: list[float] = []
     body_font_pts: list[float] = []
@@ -293,6 +296,31 @@ def audit_pptx(
                 f"Placeholder count changed: expected {expect_placeholders}, found {placeholder_hits}"
             )
 
+        # Native PowerPoint chart XML integrity check (axId unsigned + readable font sizes)
+        chart_files = sorted(n for n in all_names if n.startswith("ppt/charts/chart") and n.endswith(".xml"))
+        charts_count = len(chart_files)
+        for cf in chart_files:
+            croot = ET.fromstring(z.read(cf))
+            neg_ids = [
+                el.attrib.get("val", "")
+                for tag in ("axId", "crossAx")
+                for el in croot.findall(f".//c:{tag}", NS)
+                if el.attrib.get("val", "").startswith("-")
+            ]
+            if neg_ids:
+                issues.append(f"Chart {cf} contains signed negative axId/crossAx {neg_ids[:4]} (breaks strict OpenXML)")
+            if min_font_pt > 0:
+                chart_min_pt = min(min_font_pt - 0.5, 9.5)
+                tiny_chart_pts = [
+                    int(el.attrib["sz"]) / 100.0
+                    for el in croot.findall(".//a:defRPr", NS) + croot.findall(".//a:rPr", NS)
+                    if el.attrib.get("sz") and (int(el.attrib["sz"]) / 100.0) < chart_min_pt - 0.05
+                ]
+                if tiny_chart_pts:
+                    issues.append(f"Chart {cf} has tiny text ({min(tiny_chart_pts):.1f}pt < {chart_min_pt:.1f}pt)")
+        if min_charts > 0 and charts_count < min_charts:
+            issues.append(f"Chart count below target: expected >= {min_charts} native charts, found {charts_count}")
+
         min_seen_pt = min(all_font_pts) if all_font_pts else 0.0
         median_body_pt = statistics.median(body_font_pts) if body_font_pts else 0.0
         if min_median_body_pt > 0 and body_font_pts and median_body_pt < min_median_body_pt - 0.05:
@@ -302,7 +330,7 @@ def audit_pptx(
             )
 
     print(
-        f"AUDIT SUMMARY: BadXML={len(bad_xml)} Slides={total} Logos={logos_present}/{total} "
+        f"AUDIT SUMMARY: BadXML={len(bad_xml)} Slides={total} Logos={logos_present}/{total} Charts={charts_count} "
         f"MinFontPt={min_seen_pt:.1f} MedianBodyPt={median_body_pt:.1f} Videos={found_video_slides} "
         f"BrokenLinks={broken_links} LnSpcRisk={lnspc_risks} Placeholders={placeholder_hits} Issues={len(issues)}"
     )
@@ -327,6 +355,7 @@ def main() -> None:
     parser.add_argument("--no-logo-check", action="store_true", help="Skip checking top-left brand logo on cover & every slide")
     parser.add_argument("--min-font-pt", type=float, default=10.0, help="Minimum allowed text size in PowerPoint pt (default 10.0; 0 to disable)")
     parser.add_argument("--min-median-body-pt", type=float, default=10.5, help="Minimum deck median body font size in pt (default 10.5; 0 to disable)")
+    parser.add_argument("--min-charts", type=int, default=0, help="Require at least N native PowerPoint charts (default 0)")
     args = parser.parse_args()
 
     code = audit_pptx(
@@ -341,6 +370,7 @@ def main() -> None:
         check_logos=not args.no_logo_check,
         min_font_pt=args.min_font_pt,
         min_median_body_pt=args.min_median_body_pt,
+        min_charts=args.min_charts,
     )
     sys.exit(code)
 

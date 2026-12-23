@@ -1,14 +1,15 @@
 """Pure open-source, cross-platform IDRL VI presentation authoring kit (python-pptx + Pillow).
 
-v1.3 First-Class Engine — works 100% offline on Windows, Kylin (银河麒麟), and Ubuntu Linux:
+v1.4 First-Class Engine — works 100% offline on Windows, Kylin (银河麒麟), and Ubuntu Linux:
 - Brand-configurable via assets/brand.json + assets/tokens.json (1-file team re-theming)
 - Mandatory brand logo helper (add_brand_logo) that fails loudly if logo PNG is missing & tags IDRL_BRAND_LOGO
 - Conference-room-readable semantic TYPE scale (1 px = 0.75 pt) + automatic MIN_READABLE_PX floor (14px = 10.5pt)
-- Dual-layer SVG + tinted 128px PNG fallback (<asvg:svgBlip> + Pillow alpha-tinted PNG) so icons
-  render crisp in BOTH PowerPoint 2019+/365/WPS AND legacy Office 2016/old WPS without cairosvg
+- Dual-layer SVG + tinted 128px PNG fallback (<asvg:svgBlip> + Pillow alpha-tinted PNG) without cairosvg
 - Built-in single-line <a:lnSpc> vertical-sink protection + preflight text overflow estimator
-- Native editable PowerPoint tables (add_vi_table) & native data charts (add_vi_bar_chart / add_vi_line_chart)
-- 6 declarative executive slide builders (zero manual coordinate math!)
+- Native editable PowerPoint tables (add_vi_table) & 8 native editable PowerPoint chart families
+  (bar/highlight, stacked/100%, line, dual-axis combo, center-KPI donut, filled radar, scatter/bubble, area, waterfall)
+  with Light & Dark themes
+- 9 declarative executive slide builders (6 core layouts + 3 Chart-First data storytelling layouts!)
 """
 
 from __future__ import annotations
@@ -22,9 +23,7 @@ from typing import Any
 
 from PIL import Image
 from pptx import Presentation
-from pptx.chart.data import CategoryChartData
 from pptx.dml.color import RGBColor
-from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
 from pptx.enum.dml import MSO_LINE_DASH_STYLE
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
@@ -34,6 +33,11 @@ from pptx.opc.packuri import PackURI
 from pptx.oxml import parse_xml
 from pptx.oxml.ns import nsdecls, qn
 from pptx.util import Emu, Pt
+
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+import idrl_charts as _charts  # noqa: E402
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = SKILL_ROOT / "assets"
@@ -735,64 +739,7 @@ def add_vi_table(
 
 
 def _fix_positive_chart_ax_ids(chart) -> None:
-    """Remap python-pptx's signed negative <c:axId>/<c:crossAx> values to OOXML-compliant unsigned ints."""
-    chart_space = chart._chartSpace
-    remap: dict[str, str] = {}
-    next_id = 100001
-    for tag in ("c:axId", "c:crossAx"):
-        for el in chart_space.findall(f".//{qn(tag)}"):
-            val = el.get("val", "")
-            if val.startswith("-"):
-                if val not in remap:
-                    remap[val] = str(next_id)
-                    next_id += 1
-                el.set("val", remap[val])
-
-
-def _style_chart_common(chart, title: str | None, series_count: int) -> None:
-    _fix_positive_chart_ax_ids(chart)
-    chart.font.name = FONT
-    chart.font.size = Pt(11.0)
-    chart.font.color.rgb = rgb(C["muted"])
-    if title:
-        chart.has_title = True
-        tf = chart.chart_title.text_frame
-        tf.text = title
-        for p in tf.paragraphs:
-            for r in p.runs:
-                r.font.size = Pt(13.0)
-                r.font.bold = True
-                r.font.color.rgb = rgb(C["navy"])
-                _set_font_all_scripts(r.font, FONT)
-    else:
-        chart.has_title = False
-
-    if series_count > 1:
-        chart.has_legend = True
-        chart.legend.position = XL_LEGEND_POSITION.TOP
-        chart.legend.include_in_layout = False
-        chart.legend.font.name = FONT
-        chart.legend.font.size = Pt(11.0)
-    else:
-        chart.has_legend = False
-
-    try:
-        cat_ax = chart.category_axis
-        cat_ax.tick_labels.font.name = FONT
-        cat_ax.tick_labels.font.size = Pt(10.5)
-        cat_ax.tick_labels.font.color.rgb = rgb(C["muted"])
-        cat_ax.format.line.color.rgb = rgb(C["rule"])
-    except Exception:
-        pass
-    try:
-        val_ax = chart.value_axis
-        val_ax.tick_labels.font.name = FONT
-        val_ax.tick_labels.font.size = Pt(10.5)
-        val_ax.tick_labels.font.color.rgb = rgb(C["muted"])
-        val_ax.major_gridlines.format.line.color.rgb = rgb(C["rule"])
-        val_ax.format.line.fill.background()
-    except Exception:
-        pass
+    _charts.fix_positive_chart_ax_ids(chart)
 
 
 def add_vi_bar_chart(
@@ -807,31 +754,43 @@ def add_vi_bar_chart(
     title: str | None = None,
     horizontal: bool = False,
     show_values: bool = True,
+    highlight_index: int | list[int] | None = None,
+    highlight_color: str | None = None,
+    value_format: str | None = None,
+    theme: str = "light",
+    y_title: str | None = None,
 ):
-    """Insert a true native editable PowerPoint column/bar chart styled with IDRL chart1..5 palette."""
-    data = CategoryChartData()
-    data.categories = categories
-    for name, vals in series.items():
-        data.add_series(name, vals)
+    """Native clustered column or horizontal bar chart with optional spotlight highlight_index."""
+    return _charts.add_vi_bar_chart(
+        slide, x=x, y=y, w=w, h=h, categories=categories, series=series, colors=C, font_name=FONT,
+        title=title, horizontal=horizontal, show_values=show_values,
+        highlight_index=highlight_index, highlight_color=highlight_color,
+        value_format=value_format, theme=theme, y_title=y_title,
+    )
 
-    chart_type = XL_CHART_TYPE.BAR_CLUSTERED if horizontal else XL_CHART_TYPE.COLUMN_CLUSTERED
-    chart = slide.shapes.add_chart(chart_type, px(x), px(y), px(w), px(h), data).chart
-    _style_chart_common(chart, title, len(series))
 
-    plot = chart.plots[0]
-    plot.gap_width = 75
-    plot.has_data_labels = show_values
-    if show_values:
-        dl = plot.data_labels
-        dl.font.name = FONT
-        dl.font.size = Pt(10.5)
-        dl.font.bold = True
-        dl.font.color.rgb = rgb(C["navy"])
-
-    for idx, ser in enumerate(chart.series):
-        ser.format.fill.solid()
-        ser.format.fill.fore_color.rgb = rgb(CHART_PALETTE[idx % len(CHART_PALETTE)])
-    return chart
+def add_vi_stacked_bar_chart(
+    slide,
+    *,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    categories: list[str],
+    series: dict[str, list[float | int]],
+    title: str | None = None,
+    percent: bool = False,
+    horizontal: bool = False,
+    show_values: bool = True,
+    value_format: str | None = None,
+    theme: str = "light",
+):
+    """Native stacked or 100%-stacked column/bar chart."""
+    return _charts.add_vi_stacked_bar_chart(
+        slide, x=x, y=y, w=w, h=h, categories=categories, series=series, colors=C, font_name=FONT,
+        title=title, percent=percent, horizontal=horizontal, show_values=show_values,
+        value_format=value_format, theme=theme,
+    )
 
 
 def add_vi_line_chart(
@@ -845,21 +804,180 @@ def add_vi_line_chart(
     series: dict[str, list[float | int]],
     title: str | None = None,
     smooth: bool = True,
+    show_values: bool = False,
+    value_format: str | None = None,
+    theme: str = "light",
+    y_title: str | None = None,
 ):
-    """Insert a true native editable PowerPoint line chart styled with IDRL chart1..5 palette."""
-    data = CategoryChartData()
-    data.categories = categories
-    for name, vals in series.items():
-        data.add_series(name, vals)
+    """Native multi-series line chart with markers and IDRL palette."""
+    return _charts.add_vi_line_chart(
+        slide, x=x, y=y, w=w, h=h, categories=categories, series=series, colors=C, font_name=FONT,
+        title=title, smooth=smooth, show_values=show_values, value_format=value_format,
+        theme=theme, y_title=y_title,
+    )
 
-    chart = slide.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, px(x), px(y), px(w), px(h), data).chart
-    _style_chart_common(chart, title, len(series))
-    for idx, ser in enumerate(chart.series):
-        col = rgb(CHART_PALETTE[idx % len(CHART_PALETTE)])
-        ser.format.line.color.rgb = col
-        ser.format.line.width = Pt(2.0)
-        ser.smooth = smooth
-    return chart
+
+def add_vi_combo_chart(
+    slide,
+    *,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    categories: list[str],
+    bar_series: dict[str, list[float | int]],
+    line_series: dict[str, list[float | int]],
+    title: str | None = None,
+    bar_format: str | None = None,
+    line_format: str | None = None,
+    show_bar_values: bool = True,
+    show_line_values: bool = True,
+    smooth: bool = True,
+    theme: str = "light",
+):
+    """True native OOXML Dual-Axis Column + Line combo chart."""
+    return _charts.add_vi_combo_chart(
+        slide, x=x, y=y, w=w, h=h, categories=categories, bar_series=bar_series, line_series=line_series,
+        colors=C, font_name=FONT, title=title, bar_format=bar_format, line_format=line_format,
+        show_bar_values=show_bar_values, show_line_values=show_line_values, smooth=smooth, theme=theme,
+    )
+
+
+def add_vi_donut_chart(
+    slide,
+    *,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    categories: list[str],
+    values: list[float | int],
+    title: str | None = None,
+    center_metric: str | None = None,
+    center_label: str | None = None,
+    hole_size: int = 62,
+    show_percent: bool = True,
+    theme: str = "light",
+    series_name: str = "占比",
+):
+    """Native Doughnut chart with optional centered hero KPI metric overlay."""
+    return _charts.add_vi_donut_chart(
+        slide, x=x, y=y, w=w, h=h, categories=categories, values=values, colors=C, font_name=FONT,
+        title=title, center_metric=center_metric, center_label=center_label, hole_size=hole_size,
+        show_percent=show_percent, theme=theme, series_name=series_name,
+    )
+
+
+def add_vi_radar_chart(
+    slide,
+    *,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    categories: list[str],
+    series: dict[str, list[float | int]],
+    title: str | None = None,
+    filled: bool = True,
+    min_value: float = 0.0,
+    max_value: float | None = None,
+    theme: str = "light",
+):
+    """Native filled multi-series radar chart for benchmarks & model evaluation."""
+    return _charts.add_vi_radar_chart(
+        slide, x=x, y=y, w=w, h=h, categories=categories, series=series, colors=C, font_name=FONT,
+        title=title, filled=filled, min_value=min_value, max_value=max_value, theme=theme,
+    )
+
+
+def add_vi_scatter_chart(
+    slide,
+    *,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    series: dict[str, list[tuple[float, float]]],
+    title: str | None = None,
+    with_lines: bool = False,
+    x_title: str | None = None,
+    y_title: str | None = None,
+    show_values: bool = False,
+    theme: str = "light",
+):
+    """Native XY Scatter chart (Pareto frontier / accuracy-vs-latency trade-off)."""
+    return _charts.add_vi_scatter_chart(
+        slide, x=x, y=y, w=w, h=h, series=series, colors=C, font_name=FONT,
+        title=title, with_lines=with_lines, x_title=x_title, y_title=y_title,
+        show_values=show_values, theme=theme,
+    )
+
+
+def add_vi_bubble_chart(
+    slide,
+    *,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    series: dict[str, list[tuple[float, float, float]]],
+    title: str | None = None,
+    x_title: str | None = None,
+    y_title: str | None = None,
+    theme: str = "light",
+):
+    """Native Bubble chart (ROI 4-quadrant / multi-variable portfolio comparison)."""
+    return _charts.add_vi_bubble_chart(
+        slide, x=x, y=y, w=w, h=h, series=series, colors=C, font_name=FONT,
+        title=title, x_title=x_title, y_title=y_title, theme=theme,
+    )
+
+
+def add_vi_area_chart(
+    slide,
+    *,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    categories: list[str],
+    series: dict[str, list[float | int]],
+    title: str | None = None,
+    stacked: bool = False,
+    value_format: str | None = None,
+    theme: str = "light",
+    y_title: str | None = None,
+):
+    """Native Area / Stacked Area trend chart."""
+    return _charts.add_vi_area_chart(
+        slide, x=x, y=y, w=w, h=h, categories=categories, series=series, colors=C, font_name=FONT,
+        title=title, stacked=stacked, value_format=value_format, theme=theme, y_title=y_title,
+    )
+
+
+def add_vi_waterfall_chart(
+    slide,
+    *,
+    x: float,
+    y: float,
+    w: float,
+    h: float,
+    steps: list[tuple[str, float, str]],
+    title: str | None = None,
+    value_format: str | None = None,
+    theme: str = "light",
+    y_title: str | None = None,
+):
+    """Cross-version compatible native Waterfall Bridge chart (Office 2016–365 & WPS safe)."""
+    return _charts.add_vi_waterfall_chart(
+        slide, x=x, y=y, w=w, h=h, steps=steps, colors=C, font_name=FONT,
+        title=title, value_format=value_format, theme=theme, y_title=y_title,
+    )
+
+
+def render_vi_chart(slide, spec: dict[str, Any], *, x: float, y: float, w: float, h: float, theme: str = "light"):
+    """Render any of the 8 supported native VI charts from a declarative `spec` dict."""
+    return _charts.render_vi_chart(slide, spec, x=x, y=y, w=w, h=h, colors=C, font_name=FONT, theme=theme)
 
 
 # =========================================================================
@@ -1178,6 +1296,164 @@ def build_roadmap_slide(
     text(s, footer_left, 64, 678, 960, 24, size=TYPE["footer"], color=C["cool"], warn_overflow=False)
     text(s, f"{slide_num:02d} / {total}", 1120, 678, 96, 24, size=TYPE["footer"], color=C["cool"], align="right", warn_overflow=False)
     set_speaker_notes(s, notes)
+    return s
+
+
+# =========================================================================
+# Chart-First Declarative Executive Builders (v1.4)
+# =========================================================================
+
+
+def build_chart_insight_slide(
+    prs: Presentation,
+    *,
+    slide_num: int,
+    total: int,
+    title: str,
+    sub: str,
+    chart_badge: str,
+    chart: dict[str, Any],
+    hero_badge: str,
+    hero_metric: str,
+    hero_desc: str,
+    insights: list[tuple[str, str, str]],
+    takeaway: str,
+    chart_caption: str = "",
+    chart_dark: bool = False,
+    section: str = "INSIGHT",
+    notes: str = "",
+    footer_left: str = DEFAULT_FOOTER,
+):
+    """Chart-First Slide: Left 62% native editable chart + Right 38% dark hero conclusion + 2–3 insight cards."""
+    s = add_blank_slide(prs)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left)
+
+    # Left 62% chart panel
+    panel_fill = C["navy"] if chart_dark else C["pale"]
+    panel_line = "none" if chart_dark else C["rule"]
+    panel(s, 64, 194, 710, 438, panel_fill, panel_line, 12)
+    rect(s, 64, 194, 710, 5, C["cyan"] if chart_dark else C["blue"])
+    badge(s, 82, 208, min(320, max(210, len(chart_badge) * 16 + 32)), 26, chart_badge, C["cyan"] if chart_dark else C["navy"], C["navy"] if chart_dark else C["white"], 13.8)
+    chart_h = 342 if chart_caption else 376
+    render_vi_chart(s, chart, x=78, y=242, w=682, h=chart_h, theme="dark" if chart_dark else "light")
+    if chart_caption:
+        text(s, chart_caption, 84, 594, 670, 28, size=14.0, color=C["cool"] if chart_dark else C["muted"], auto_fit=True)
+
+    # Right 38% hero conclusion card + insight stack
+    rx, rw = 792, 424
+    panel(s, rx, 194, rw, 146, C["navy"], "none", 12)
+    rect(s, rx, 194, rw, 5, C["cyan"])
+    badge(s, rx + 18, 210, 176, 24, hero_badge, C["cyan"], C["navy"], 13.5)
+    text(s, hero_metric, rx + 18, 242, rw - 36, 40, size=28.0, color=C["white"], bold=True, auto_fit=True)
+    text(s, hero_desc, rx + 18, 286, rw - 36, 46, size=14.4, color=C["cool"], line_spacing=1.18, auto_fit=True)
+
+    items = insights[:3]
+    n_ins = max(1, len(items))
+    avail_h = 278
+    gap = 12
+    card_h = (avail_h - gap * (n_ins - 1)) / n_ins
+    accents = [C["blue"], C["success"], C["cyan"]]
+    for i, (icon_id, h_txt, d_txt) in enumerate(items):
+        cy = 354 + i * (card_h + gap)
+        acc = accents[i % len(accents)]
+        panel(s, rx, cy, rw, card_h, C["pale"], C["rule"], 10)
+        rect(s, rx, cy, 5, card_h, acc)
+        icon_tile(s, load_icon(icon_id, acc if acc != C["cyan"] else C["navy"]), rx + 16, cy + (card_h - 34) / 2.0, 34, C["white"], C["rule"], 7)
+        text(s, h_txt, rx + 62, cy + 10, rw - 76, 24, size=16.0, color=C["navy"], bold=True, auto_fit=True)
+        text(s, d_txt, rx + 62, cy + 36, rw - 76, max(36, card_h - 44), size=14.0, color=C["muted"], line_spacing=1.16, auto_fit=True)
+
+    foot(s, takeaway)
+    return s
+
+
+def build_dual_chart_slide(
+    prs: Presentation,
+    *,
+    slide_num: int,
+    total: int,
+    title: str,
+    sub: str,
+    left_badge: str,
+    left_chart: dict[str, Any],
+    left_caption: str,
+    right_badge: str,
+    right_chart: dict[str, Any],
+    right_caption: str,
+    takeaway: str,
+    left_dark: bool = False,
+    right_dark: bool = False,
+    section: str = "ANALYTICS",
+    notes: str = "",
+    footer_left: str = DEFAULT_FOOTER,
+):
+    """Chart-First Slide: Side-by-side dual native editable charts (independently Light or Dark themed)."""
+    s = add_blank_slide(prs)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left)
+
+    cols = [
+        (64, left_badge, left_chart, left_caption, left_dark, C["blue"]),
+        (650, right_badge, right_chart, right_caption, right_dark, C["cyan"]),
+    ]
+    for x, b_txt, ch_spec, cap, is_dark, accent in cols:
+        panel(s, x, 194, 566, 438, C["navy"] if is_dark else C["pale"], "none" if is_dark else C["rule"], 12)
+        rect(s, x, 194, 566, 5, C["cyan"] if is_dark else accent)
+        bw = min(340, max(200, len(b_txt) * 15 + 36))
+        badge(s, x + 18, 208, bw, 26, b_txt, C["cyan"] if is_dark else C["navy"], C["navy"] if is_dark else C["white"], 13.8)
+        render_vi_chart(s, ch_spec, x=x + 14, y=242, w=538, h=332, theme="dark" if is_dark else "light")
+        # Crisp analytical caption bar at bottom of card
+        cap_bg = C["darkCard"] if is_dark else C["white"]
+        cap_bd = C["darkRule"] if is_dark else C["rule"]
+        panel(s, x + 16, 582, 534, 38, cap_bg, cap_bd, 8)
+        text(s, cap, x + 28, 582, 510, 38, size=14.2, color=C["white"] if is_dark else C["ink"], bold=True, vertical_alignment="middle", auto_fit=True)
+
+    foot(s, takeaway)
+    return s
+
+
+def build_kpi_chart_dashboard_slide(
+    prs: Presentation,
+    *,
+    slide_num: int,
+    total: int,
+    title: str,
+    sub: str,
+    kpis: list[dict[str, Any]],
+    left_badge: str,
+    left_chart: dict[str, Any],
+    right_badge: str,
+    right_chart: dict[str, Any],
+    takeaway: str,
+    left_dark: bool = False,
+    right_dark: bool = True,
+    section: str = "DASHBOARD",
+    notes: str = "",
+    footer_left: str = DEFAULT_FOOTER,
+):
+    """Executive Cockpit: Top 4 KPI cards + Bottom Left main native chart (61%) + Right secondary chart (39%)."""
+    s = add_blank_slide(prs)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left)
+
+    for i, k in enumerate(kpis[:4]):
+        dark = bool(k.get("dark", i == 3))
+        bar = k.get("bar", C["cyan"] if dark else C["blue"])
+        tbg = k.get("tag_bg", C["cyan"] if dark else bar)
+        tfg = k.get("tag_fg", C["navy"] if dark else C["white"])
+        ic = load_icon(k["icon"], C["cyan"] if dark else bar) if k.get("icon") else None
+        kpi_card(s, x=64 + i * 292, y=190, tag=k["tag"], metric=k["metric"], sub=k["sub"], dark=dark, bar=bar, tag_bg=tbg, tag_fg=tfg, icon_svg=ic)
+
+    # Bottom Left (696px)
+    panel(s, 64, 318, 696, 316, C["navy"] if left_dark else C["pale"], "none" if left_dark else C["rule"], 12)
+    rect(s, 64, 318, 696, 4, C["cyan"] if left_dark else C["blue"])
+    badge(s, 80, 328, min(320, max(210, len(left_badge) * 15 + 32)), 24, left_badge, C["cyan"] if left_dark else C["navy"], C["navy"] if left_dark else C["white"], 13.5)
+    render_vi_chart(s, left_chart, x=76, y=358, w=672, h=268, theme="dark" if left_dark else "light")
+
+    # Bottom Right (440px)
+    panel(s, 776, 318, 440, 316, C["navy"] if right_dark else C["pale"], "none" if right_dark else C["rule"], 12)
+    rect(s, 776, 318, 440, 4, C["cyan"] if right_dark else C["blue"])
+    badge(s, 792, 328, min(320, max(200, len(right_badge) * 15 + 32)), 24, right_badge, C["cyan"] if right_dark else C["navy"], C["navy"] if right_dark else C["white"], 13.5)
+    render_vi_chart(s, right_chart, x=788, y=358, w=416, h=268, theme="dark" if right_dark else "light")
+
+    foot(s, takeaway)
     return s
 
 
