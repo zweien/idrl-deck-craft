@@ -11,11 +11,12 @@ Exercises EVERY chart family (100% native <c:chart>, double-click to edit Excel 
 - P08: Dark Closing Roadmap (build_roadmap_slide)
 
 Run:
-    python examples/sample_charts_showcase.py ./idrl-v1.4-charts-showcase.pptx
+    python examples/sample_charts_showcase.py ./idrl-v1.5-charts-motion-showcase.pptx [--motion hybrid|auto|click|none]
 """
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -30,24 +31,31 @@ from idrl_slide_kit import (
     build_roadmap_slide,
     open_blank_deck,
     save_deck,
+    set_motion_mode,
 )
 
 
 def main() -> None:
-    out_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("idrl-v1.4-charts-showcase.pptx")
+    parser = argparse.ArgumentParser(description="Build the 8-slide v1.5 native charts + executive motion showcase.")
+    parser.add_argument("output", nargs="?", default="idrl-v1.5-charts-motion-showcase.pptx", help="Output .pptx path")
+    parser.add_argument("--motion", default="hybrid", choices=("hybrid", "auto", "click", "none"), help="Motion pacing mode")
+    args = parser.parse_args()
+
+    set_motion_mode(args.motion)
+    out_path = Path(args.output)
     total = 8
-    footer = "IDRL · 智能设计与鲁棒学习  |  v1.4 全原生图表表现力验收示例"
+    footer = f"IDRL · 智能设计与鲁棒学习  |  v1.5 原生图表与动效验收示例 ({args.motion})"
     prs = open_blank_deck()
 
     # P01: Cover
     build_cover_slide(
         prs,
-        title="idrl-deck-craft v1.4 原生图表套件",
-        subtitle="8 类 100% 原生可编辑 PowerPoint 图表 · 浅/深双主题自适应 · 3 个图表主导声明式页型",
-        badge_text="IDRL VI · v1.4 原生图表验收稿",
+        title="idrl-deck-craft v1.5 图表与动效套件",
+        subtitle="8 类原生可编辑 PowerPoint 图表 · 克制汇报级切换与分拍入场动效 · 3 个图表主导声明式页型",
+        badge_text=f"IDRL VI · v1.5 动效 ({args.motion})",
         cards=[
             ("8 类全场景原生图", "覆盖焦点柱条、堆积占比、双轴柱线、中心 KPI 环、填充雷达、散点气泡、面积与兼容瀑布图。", "bar-chart"),
-            ("3 类图表主导页型", "左图右结论、双图联动与 KPI 驾驶舱一键生成，杜绝内网模型满屏纯字卡片墙。", "dashboard-ops"),
+            ("克制原生动效体系", "支持 fade/push/morph 切换与 hybrid/auto/click 分拍入场，不晃眼、不累手、与 MP4 视频共存。", "sparkles"),
             ("双击改数全版兼容", "全图表内嵌 Excel 数据、自动修复负数 axId、强制微软雅黑 ≥10.5pt，兼容 Office 2016–365 与 WPS。", "shield-check"),
         ],
         total=total,
@@ -287,13 +295,13 @@ def main() -> None:
             ("shield-check", "02 严苛跨平台零白框", "自动修正负数 axId、瀑布图用堆积底座实现，兼容老版 Office/WPS"),
             ("eye", "03 视觉与程序双门禁", "6 项+单测自动回归 + 全页渲染逐图肉眼复查，开箱即精品"),
         ],
-        closing_line="idrl-deck-craft v1.4 已就绪 —— 用原生图表把每一页汇报讲透！",
-        notes="第八页收尾：总结 v1.4 原生图表体系的 8 类图表、3 个图表主导页型与三条工程保证。",
+        closing_line="idrl-deck-craft v1.5 已就绪 —— 用原生图表与克制动效把汇报讲透！",
+        notes="第八页收尾：总结 v1.5 原生图表与克制动效体系的工程保证。",
         footer_left=footer,
     )
 
     save_deck(prs, out_path)
-    print(f"Generated 8-slide v1.4 native charts showcase: {out_path} ({len(prs.slides)} slides)")
+    print(f"Generated 8-slide v1.5 charts+motion showcase ({args.motion}): {out_path} ({len(prs.slides)} slides)")
 
 
 if __name__ == "__main__":

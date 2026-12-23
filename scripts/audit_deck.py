@@ -92,6 +92,7 @@ def audit_pptx(
     min_font_pt: float = 10.0,
     min_median_body_pt: float = 10.5,
     min_charts: int = 0,
+    max_click_beats: int = 5,
 ) -> int:
     issues: list[str] = []
     videos_found: list[tuple[int, dict[str, bool]]] = []
@@ -100,6 +101,8 @@ def audit_pptx(
     placeholder_hits = 0
     logos_present = 0
     charts_count = 0
+    transitions_count = 0
+    animated_slides = 0
     non_matching_fonts: dict[str, int] = {}
     all_font_pts: list[float] = []
     body_font_pts: list[float] = []
@@ -283,6 +286,56 @@ def audit_pptx(
                 if not all(info.values()):
                     issues.append(f"P{idx:02d} incomplete video OOXML: {info}")
 
+            # Slide OOXML child order + Motion / Transition / Animation integrity check
+            sld_rank = {"cSld": 1, "clrMapOvr": 2, "transition": 3, "AlternateContent": 3, "timing": 4, "extLst": 5}
+            last_rank = 0
+            has_trans = False
+            for ch in list(root):
+                lt = ch.tag.split("}")[-1]
+                if lt == "transition" or (lt == "AlternateContent" and ch.find(".//p:transition", NS) is not None):
+                    has_trans = True
+                rk = sld_rank.get(lt, 0)
+                if rk:
+                    if rk < last_rank:
+                        issues.append(f"P{idx:02d} invalid <p:sld> child element order near <{lt}> (triggers PowerPoint repair)")
+                    last_rank = rk
+            if has_trans:
+                transitions_count += 1
+
+            timing_el = root.find("p:timing", NS)
+            if timing_el is not None:
+                # Collect every valid shape id on this slide
+                valid_spids = {
+                    cnv.attrib["id"]
+                    for cnv in root.findall(".//p:cNvPr", NS)
+                    if cnv.attrib.get("id")
+                }
+                dangling = sorted({
+                    tgt.attrib["spid"]
+                    for tgt in timing_el.findall(".//p:spTgt", NS)
+                    if tgt.attrib.get("spid") and tgt.attrib["spid"] not in valid_spids
+                })
+                if dangling:
+                    issues.append(f"P{idx:02d} animation targets missing shape id(s): {dangling[:5]}")
+
+                entr_nodes = timing_el.findall(".//p:cTn[@presetClass='entr']", NS)
+                if entr_nodes:
+                    animated_slides += 1
+                    forbidden_presets = {"26", "37", "47", "53"}  # bounce, swivel, spin, pinwheel
+                    bad_p = sorted({
+                        n.attrib.get("presetID", "")
+                        for n in entr_nodes
+                        if n.attrib.get("presetID", "") in forbidden_presets
+                    })
+                    if bad_p:
+                        issues.append(f"P{idx:02d} uses tacky/forbidden animation presetID(s): {bad_p}")
+
+                    click_beats = len(timing_el.findall(".//p:cTn[@nodeType='clickEffect']", NS))
+                    if max_click_beats > 0 and click_beats > max_click_beats:
+                        issues.append(
+                            f"P{idx:02d} has too many click beats ({click_beats} > {max_click_beats}) — group cards into 2–4 logical beats"
+                        )
+
         found_video_slides = [v[0] for v in videos_found]
         for exp_v in expected_videos:
             if exp_v not in found_video_slides:
@@ -331,6 +384,7 @@ def audit_pptx(
 
     print(
         f"AUDIT SUMMARY: BadXML={len(bad_xml)} Slides={total} Logos={logos_present}/{total} Charts={charts_count} "
+        f"Transitions={transitions_count}/{total} Animated={animated_slides}/{total} "
         f"MinFontPt={min_seen_pt:.1f} MedianBodyPt={median_body_pt:.1f} Videos={found_video_slides} "
         f"BrokenLinks={broken_links} LnSpcRisk={lnspc_risks} Placeholders={placeholder_hits} Issues={len(issues)}"
     )
@@ -356,6 +410,7 @@ def main() -> None:
     parser.add_argument("--min-font-pt", type=float, default=10.0, help="Minimum allowed text size in PowerPoint pt (default 10.0; 0 to disable)")
     parser.add_argument("--min-median-body-pt", type=float, default=10.5, help="Minimum deck median body font size in pt (default 10.5; 0 to disable)")
     parser.add_argument("--min-charts", type=int, default=0, help="Require at least N native PowerPoint charts (default 0)")
+    parser.add_argument("--max-click-beats", type=int, default=5, help="Max allowed click beats per slide (default 5; 0 to disable)")
     args = parser.parse_args()
 
     code = audit_pptx(
@@ -371,6 +426,7 @@ def main() -> None:
         min_font_pt=args.min_font_pt,
         min_median_body_pt=args.min_median_body_pt,
         min_charts=args.min_charts,
+        max_click_beats=args.max_click_beats,
     )
     sys.exit(code)
 

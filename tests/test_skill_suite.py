@@ -23,6 +23,7 @@ EXAMPLES_DIR = SKILL_ROOT / "examples"
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 import audit_deck
+import embed_video
 import export_pdf
 import idrl_slide_kit as kit
 import ingest_pptx
@@ -259,6 +260,79 @@ class IdlDeckCraftSuite(unittest.TestCase):
                     "<c:areaChart",
                 ):
                     self.assertIn(expected_tag, joined, f"Missing native OOXML chart tag: {expected_tag}")
+
+    def test_08_v15_native_motion_transitions_and_video_coexistence(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="idrl_motion_") as tmp:
+            tmp_dir = Path(tmp)
+
+            # A) Verify Morph transition (<mc:AlternateContent> + Fade fallback) + entrance beats + MP4 video coexistence
+            prs = kit.open_blank_deck()
+            s = kit.add_blank_slide(prs)
+            kit.style_slide(s, slide_num=1, total=1, section="VIDEO", title="动效与视频共存实测", sub="入场动效与点击播放 MP4 和平共处", motion="auto")
+            kit.set_slide_transition(s, kind="morph", duration_ms=500)
+
+            b0 = len(s.shapes)
+            card = kit.panel(s, 64, 210, 480, 320, kit.C["pale"], kit.C["rule"], 12)
+            kit.set_morph_tag(card, "demo_card")
+            kit.text(s, "左侧要点在开页自动淡入", 88, 240, 430, 60, size=kit.TYPE["body"])
+            card_shps = list(s.shapes)[b0:]
+
+            # Poster image wide enough (> 4,500,000 EMU ~ 472px) for embed_video.py
+            poster_path = tmp_dir / "poster.png"
+            Image.new("RGB", (640, 360), (32, 54, 99)).save(poster_path)
+            b1 = len(s.shapes)
+            kit.add_image_contain(s, poster_path, 580, 210, 620, 348)
+            poster_shps = list(s.shapes)[b1:]
+
+            kit.apply_entrance_beats(
+                s,
+                [
+                    {"shapes": card_shps, "effect": "float_up", "trigger": "auto"},
+                    {"shapes": poster_shps, "effect": "fade", "trigger": "click"},
+                ],
+                mode="hybrid",
+                transition="morph",
+            )
+            base_pptx = tmp_dir / "animated.pptx"
+            kit.save_deck(prs, base_pptx)
+
+            # Embed a dummy MP4 onto the ALREADY-animated slide
+            fake_mp4 = tmp_dir / "demo.mp4"
+            fake_mp4.write_bytes(b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 1024)
+            vid_pptx = tmp_dir / "animated-with-video.pptx"
+            embed_video.embed_video_in_pptx(str(base_pptx), slide_num=1, video_path=str(fake_mp4), out_path=str(vid_pptx))
+
+            # Must pass full audit INCLUDING expected_videos=[1], valid <p:sld> child order & zero dangling spids!
+            self.assertEqual(
+                audit_deck.audit_pptx(str(vid_pptx), 1, [1], [], "Microsoft YaHei", None, False, True),
+                0,
+                "Animated slide with embedded MP4 video must pass full OOXML + video + motion audit",
+            )
+
+            with zipfile.ZipFile(vid_pptx, "r") as zf:
+                s1 = zf.read("ppt/slides/slide1.xml").decode("utf-8")
+                self.assertIn("p159:morph", s1)
+                self.assertIn("mc:Fallback", s1)
+                self.assertIn('nodeType="mainSeq"', s1)
+                self.assertIn("<p:video>", s1)
+                self.assertIn("!!demo_card", s1)
+
+            # B) Verify audit_deck catches excessive click beats (> 5)
+            prs_busy = kit.open_blank_deck()
+            sb = kit.add_blank_slide(prs_busy)
+            kit.style_slide(sb, slide_num=1, total=1, section="TEST", title="过度分拍测试", sub="校验单页点击拍数上限门禁", motion="none")
+            many_beats = []
+            for i in range(6):
+                tb = kit.text(sb, f"第 {i + 1} 拍要点", 64, 210 + i * 50, 500, 36, size=kit.TYPE["body"])
+                many_beats.append({"shapes": [tb], "effect": "fade", "trigger": "click"})
+            kit.apply_entrance_beats(sb, many_beats, mode="click", transition="fade")
+            busy_pptx = tmp_dir / "too-many-clicks.pptx"
+            kit.save_deck(prs_busy, busy_pptx)
+            self.assertEqual(
+                audit_deck.audit_pptx(str(busy_pptx), 1, [], [], "Microsoft YaHei", None, False, True, max_click_beats=5),
+                1,
+                "Audit must FAIL when a slide exceeds max_click_beats",
+            )
 
 
 if __name__ == "__main__":

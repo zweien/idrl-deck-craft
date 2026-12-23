@@ -9,7 +9,7 @@
 ## 核心能力
 
 - **全流程 7 阶段方法论**（`SKILL.md`）：事实核验摸底 → 7 幕面向领导的叙事骨架 → 原生 VI 绘制 → 视频嵌入与无损增量合并 → 程序+视觉双门禁验收 → 讲稿与备注同步 → 可选交付。
-- **纯开源跨平台绘图与原生图表引擎（v1.4 8 类图表 + 9 类声明式页型）**（`scripts/idrl_slide_kit.py` + `scripts/idrl_charts.py`）：基于 `python-pptx` + `Pillow`，内置**会议室高可读语义字号体系（`TYPE`）与 `14px (10.5pt)` 最小字号硬兜底**、**全页强制品牌 Logo 助手（`add_brand_logo`）**、**8 类 100% 原生可编辑 PowerPoint 图表**（焦点高亮柱/条形、堆积/100% 堆积、双轴柱线组合、中心 KPI 环形、半透明填充雷达、散点/气泡、趋势面积、全版本兼容瀑布图，均支持浅底与深蓝双主题）、**3 个图表主导声明式页型**（左图右结论 / 双图联动 / KPI 驾驶舱）+ 6 个经典结构页型，以及 **SVG 矢量 + 128px 着色 PNG 掩码双兼容图标**。
+- **纯开源跨平台绘图、原生图表与克制动效引擎（v1.5 完整版）**（`scripts/idrl_slide_kit.py` + `scripts/idrl_charts.py` + `scripts/idrl_motion.py`）：基于 `python-pptx` + `Pillow`，内置**会议室高可读语义字号体系（`TYPE`）与 `14px (10.5pt)` 最小字号硬兜底**、**全页强制品牌 Logo 助手（`add_brand_logo`）**、**8 类 100% 原生可编辑 PowerPoint 图表**（浅底与深蓝双主题）、**克制汇报级原生动效系统**（`fade`/`push`/`wipe`/`morph` 含老版 Office 自动降级 + `hybrid`/`auto`/`click`/`none` 四档节奏 + 原生图表分步演绎，与点击播放 MP4 视频 100% 共存）、**9 类声明式页型**，以及 **187 枚 SVG + 128px 着色 PNG 双兼容图标**。
 - **旧 PPT 一键拆解翻新与备注双向同步**：`ingest_pptx.py` 一键提取任意旧 PPT 的大纲 Markdown、JSON 清单、表格、备注与带分辨率标注的媒体/视频；`sync_notes.py` 以 Markdown 讲稿为唯一权威源，一键双向比对/写回 PPT 演讲者备注；`search_icons.py` 轻量中英文检索离线图标，节省 Agent 上下文；`make_contact_sheet.py` 一键生成全套带页号视觉验收拼图总览板。
 - **自动化回归测试与 CI**：内置 `tests/test_skill_suite.py`（`unittest` 零额外依赖）与 `.github/workflows/ci.yml`，每次提交自动验证 6 页全功能示例、OOXML 体检、旧稿拆解、备注同步、增量合并与离线包构建。
 - **187 枚离线矢量图标与常用生态 Logo**（`assets/icons/` & `assets/logos/`）：
@@ -21,7 +21,7 @@
   - `IDRL-离线图标与流程示意图库.pptx`（14 页）：7 页图标/Logo 贴纸库（PowerPoint 右键「转换为形状」即可自由改色）+ 6 页 10 套全原生可编辑流程/架构/双网隔离/门控红线/多智能体拓扑模板；
   - `IDRL-离线图标速查器.html`（~191 KB 单文件零联网）：浏览器双击打开，支持中英文检索、6 种 IDRL 配色切换、复制 SVG、导出 SVG 与 512×512 透明 PNG。
 - **全套可复用 CLI 工具**（`scripts/`）：
-  - `audit_deck.py`：零依赖 OOXML 体检（XML 完整性、内部断链、微软雅黑字体一致性、**封面与全页品牌 Logo 存在性硬门禁**、**最小字号 ≥10.0pt 与正文中位字号 ≥10.5pt 可读性门禁**、**原生图表数量与 `<c:axId>` / 字号体检**、MP4 四项视频契约与 `ZIP_STORED`、单行 `lnSpc` 风险、占位框数量守恒、正文与备注旧词清零）；
+  - `audit_deck.py`：零依赖 OOXML 体检（XML 完整性、内部断链、微软雅黑字体一致性、**封面与全页品牌 Logo 存在性硬门禁**、**最小字号 ≥10.0pt 与正文中位字号 ≥10.5pt 可读性门禁**、**原生图表数量与 `<c:axId>` / 字号体检**、**`<p:sld>` 动效标签合法排序 / 悬空 `spid` / 禁用花哨动效 / 单页单击拍数上限体检**、MP4 四项视频契约与 `ZIP_STORED`、单行 `lnSpc` 风险、占位框数量守恒、正文与备注旧词清零）；
   - `embed_video.py` & `extract_video_poster.py`：跨平台抽真实视频封面帧（`ffmpeg` / Windows WPF）与原生可播放 MP4 嵌入；
   - `merge_slides.py`：原子化增量合并既有 PPTX（保护用户既有截图、视频与备注，自动重排全套页码与章节标）；
   - `render_deck.py` / `render_deck.mjs` & `export_pdf.py`：支持 LibreOffice + Poppler（或 `@oai/artifact-tool`）渲染 PNG 预览，以及 `reportlab` / `Pillow` 自动降级导出审阅 PDF；

@@ -100,7 +100,16 @@ save_deck(prs, "out.pptx")
    - *Next Priorities*: Left 4-row operational table + right dark 4-card research deepening stack.
    - *Roadmap (Dark `#203663` bg)*: 3 horizon cards (1–2m / 3–6m / 6–12m, middle highlighted in `#236db9`), 3 icon-anchored commitments, warm closing line.
 
-## 5. AI Concept Diagrams vs Native Editable Shapes
+## 5. Restrained Executive Motion & Transitions (`scripts/idrl_motion.py`)
+
+- **Default Pacing (`DEFAULT_MOTION_MODE = "hybrid"`)**:
+  - `hybrid`: Standard/cover/dashboard/closing slides unfold via subtle auto micro-stagger (`0.11–0.16s` per beat, total `≤ 0.9s`, zero extra mouse clicks); complex analytical pages (4-layer architecture, Chart-Insight, Dual-Chart, Waterfall, Dual-Matrix, Reflection/Guardrails) advance cleanly across **2–3 logical click beats** so presenters reveal conclusions right on cue.
+  - Switch globally via `set_motion_mode("hybrid" | "auto" | "click" | "none")` or per slide via `motion=...`.
+- **Allowed Transitions**: `fade` (450ms, default content), `push` (550ms left, section dividers), `wipe`, and `morph` (wrapped in `<mc:AlternateContent>` with `<mc:Fallback><p:fade/></mc:Fallback>` so Office 2016 / old WPS never error; tag matched objects with `set_morph_tag(shape, "hero")`).
+- **Allowed Entrances**: `fade`, `wipe` (up/left), `float_up` (fade + 2.5% upward glide), plus native chart build hints (`category` for bars/waterfalls, `series` for combo/line/radar).
+- **Non-Negotiable Restraint**: NEVER animate top-left Logo, section tag, rule, title, subtitle, or footer; NEVER use bounce/swivel/spin/pinwheel presets; keep `≤ 5` click beats per slide; always keep `<p:transition>` before `<p:timing>` and merge cleanly with `<p:video>`.
+
+## 6. AI Concept Diagrams vs Native Editable Shapes
 
 - **Direct native-editable default**: Author architecture stacks, flowcharts, comparison tables, and KPI dashboards directly with PowerPoint native shapes and vector SVG icons via `idrl-slide-kit.mjs` so text stays crisp at any zoom and remains editable in PowerPoint.
 - **When using AI image generation (`image-generator` / Nano Banana)**:

@@ -1,6 +1,6 @@
 """Pure open-source, cross-platform IDRL VI presentation authoring kit (python-pptx + Pillow).
 
-v1.4 First-Class Engine — works 100% offline on Windows, Kylin (银河麒麟), and Ubuntu Linux:
+v1.5 First-Class Engine — works 100% offline on Windows, Kylin (银河麒麟), and Ubuntu Linux:
 - Brand-configurable via assets/brand.json + assets/tokens.json (1-file team re-theming)
 - Mandatory brand logo helper (add_brand_logo) that fails loudly if logo PNG is missing & tags IDRL_BRAND_LOGO
 - Conference-room-readable semantic TYPE scale (1 px = 0.75 pt) + automatic MIN_READABLE_PX floor (14px = 10.5pt)
@@ -9,6 +9,8 @@ v1.4 First-Class Engine — works 100% offline on Windows, Kylin (银河麒麟),
 - Native editable PowerPoint tables (add_vi_table) & 8 native editable PowerPoint chart families
   (bar/highlight, stacked/100%, line, dual-axis combo, center-KPI donut, filled radar, scatter/bubble, area, waterfall)
   with Light & Dark themes
+- Restrained Executive Motion Engine (idrl_motion.py): fade/push/wipe/morph transitions + hybrid/auto/click/none
+  progressive entrance beats + native chart build hints (coexists safely with click-to-play MP4 videos!)
 - 9 declarative executive slide builders (6 core layouts + 3 Chart-First data storytelling layouts!)
 """
 
@@ -38,6 +40,71 @@ _SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 import idrl_charts as _charts  # noqa: E402
+import idrl_motion as _motion  # noqa: E402
+
+DEFAULT_MOTION_MODE = "hybrid"
+
+
+def set_motion_mode(mode: str) -> str:
+    """Set global default motion pacing ('hybrid' | 'auto' | 'click' | 'none')."""
+    global DEFAULT_MOTION_MODE
+    m = (mode or "hybrid").lower().strip()
+    if m not in _motion.VALID_MOTION_MODES:
+        raise ValueError(f"Invalid motion mode {mode!r}; expected one of {_motion.VALID_MOTION_MODES}")
+    DEFAULT_MOTION_MODE = m
+    return DEFAULT_MOTION_MODE
+
+
+def get_motion_mode() -> str:
+    return DEFAULT_MOTION_MODE
+
+
+def set_slide_transition(
+    slide,
+    *,
+    kind: str = "fade",
+    duration_ms: int = 450,
+    direction: str = "l",
+    advance_on_click: bool = True,
+) -> None:
+    """Attach a restrained executive slide transition ('fade'|'push'|'wipe'|'morph'|'none')."""
+    _motion.set_slide_transition(
+        slide, kind=kind, duration_ms=duration_ms, direction=direction, advance_on_click=advance_on_click
+    )
+
+
+def set_morph_tag(shape, morph_key: str) -> None:
+    """Tag a shape with '!!<morph_key>' for smooth PowerPoint Morph transitions across adjacent slides."""
+    _motion.set_morph_tag(shape, morph_key)
+
+
+def apply_entrance_beats(
+    slide,
+    beats: list[dict[str, Any]],
+    *,
+    mode: str | None = None,
+    transition: str | None = "fade",
+    transition_ms: int = 450,
+    transition_dir: str = "l",
+) -> None:
+    """Apply restrained progressive entrance beats & slide transition onto `slide`."""
+    _motion.apply_entrance_beats(
+        slide,
+        beats,
+        mode=mode if mode is not None else DEFAULT_MOTION_MODE,
+        transition=transition,
+        transition_ms=transition_ms,
+        transition_dir=transition_dir,
+    )
+
+
+def _chart_build_hint(chart_spec: dict[str, Any]) -> str | None:
+    ct = str(chart_spec.get("type", "")).lower().strip()
+    if ct in ("bar", "column", "hbar", "waterfall"):
+        return "category"
+    if ct in ("combo", "line", "radar", "area", "stacked_area"):
+        return "series"
+    return None
 
 SKILL_ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = SKILL_ROOT / "assets"
@@ -563,6 +630,7 @@ def style_slide(
     sub: str,
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
 ) -> None:
     set_slide_bg(slide, C["white"])
     add_brand_logo(slide, dark=False)
@@ -573,6 +641,9 @@ def style_slide(
     text(slide, footer_left, 64, 678, 960, 24, size=TYPE["footer"], color=C["muted"], warn_overflow=False)
     text(slide, f"{slide_num:02d} / {total}", 1120, 678, 96, 24, size=TYPE["footer"], color=C["muted"], align="right", warn_overflow=False)
     set_speaker_notes(slide, notes)
+    eff_motion = DEFAULT_MOTION_MODE if motion is None else motion
+    if eff_motion != "none":
+        set_slide_transition(slide, kind="fade", duration_ms=450)
 
 
 def divider_slide(
@@ -590,8 +661,9 @@ def divider_slide(
     right_body: str = "",
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
 ) -> None:
-    """Apply dark #203663 section divider slide with mandatory reverse logo & translucent watermark."""
+    """Apply dark #203663 section divider slide with mandatory reverse logo, watermark & push transition."""
     set_slide_bg(slide, C["navy"])
     add_brand_logo(slide, dark=True)
     add_watermark(slide, 860, 205, 340, 220)
@@ -602,20 +674,39 @@ def divider_slide(
     text(slide, sub, 280, 288, 780, 44, size=20.0, color=C["cool"], warn_overflow=False)
     rect(slide, 280, 354, 56, 5, C["cyan"])
 
+    beats: list[dict[str, Any]] = []
     if left_label and right_label:
+        b0 = len(slide.shapes)
         panel(slide, 280, 416, 420, 140, C["darkCard"], C["darkRule"], 12)
         text(slide, left_label, 304, 434, 372, 26, size=TYPE["card_title"], color=C["cool"], bold=True)
         text(slide, left_body, 304, 470, 372, 72, size=TYPE["body"], color=C["cool"], line_spacing=1.22)
+        left_shps = list(slide.shapes)[b0:]
 
+        b1 = len(slide.shapes)
         text(slide, "→", 706, 470, 36, 32, size=24, color=C["cyan"], bold=True, align="center", vertical_alignment="middle", warn_overflow=False)
+        arr_shps = list(slide.shapes)[b1:]
 
+        b2 = len(slide.shapes)
         panel(slide, 748, 416, 468, 140, C["blue"], "none", 12)
         text(slide, right_label, 772, 434, 420, 26, size=TYPE["card_title"], color=C["white"], bold=True)
         text(slide, right_body, 772, 470, 420, 72, size=TYPE["body"], color=C["white"], line_spacing=1.22)
+        right_shps = list(slide.shapes)[b2:]
+
+        beats = [
+            {"shapes": left_shps, "effect": "fade", "trigger": "auto", "stagger_ms": 0},
+            {"shapes": arr_shps, "effect": "wipe", "direction": "left", "trigger": "auto", "stagger_ms": 140},
+            {"shapes": right_shps, "effect": "float_up", "trigger": "auto", "stagger_ms": 140},
+        ]
 
     text(slide, footer_left, 64, 678, 960, 24, size=TYPE["footer"], color=C["cool"], warn_overflow=False)
     text(slide, f"{slide_num:02d} / {total}", 1120, 678, 96, 24, size=TYPE["footer"], color=C["cool"], align="right", warn_overflow=False)
     set_speaker_notes(slide, notes)
+    eff_motion = DEFAULT_MOTION_MODE if motion is None else motion
+    if eff_motion != "none":
+        if beats:
+            apply_entrance_beats(slide, beats, mode=eff_motion, transition="push", transition_ms=550, transition_dir="l")
+        else:
+            set_slide_transition(slide, kind="push", duration_ms=550, direction="l")
 
 
 def kpi_card(
@@ -996,6 +1087,7 @@ def build_cover_slide(
     section: str = "OPENING",
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
 ):
     """Build a dark #203663 cover slide with mandatory reverse brand logo and 3 highlight cards."""
     s = add_blank_slide(prs)
@@ -1009,17 +1101,21 @@ def build_cover_slide(
     text(s, subtitle, 64, 268, 860, 56, size=19.0, color=C["cool"], line_spacing=1.24)
     rect(s, 64, 336, 72, 5, C["cyan"])
 
+    beats: list[dict[str, Any]] = []
     for i, (h, d, icon_id) in enumerate(cards[:3]):
+        b0 = len(s.shapes)
         x = 64 + i * 392
         panel(s, x, 384, 368, 232, C["darkCard"], C["darkRule"], 12)
         rect(s, x, 384, 368, 4, C["blue"] if i == 1 else C["cyan"])
         icon_tile(s, load_icon(icon_id, C["cyan"]), x + 20, 404, 36, "#17294d", C["darkRule"], 8)
         text(s, h, x + 66, 406, 284, 32, size=18.5, color=C["white"], bold=True, vertical_alignment="middle")
         text(s, d, x + 20, 456, 328, 146, size=15.5, color=C["cool"], line_spacing=1.24)
+        beats.append({"shapes": list(s.shapes)[b0:], "effect": "float_up", "trigger": "auto", "stagger_ms": 150})
 
     text(s, footer_left, 64, 678, 960, 24, size=TYPE["footer"], color=C["cool"], warn_overflow=False)
     text(s, f"01 / {total}", 1120, 678, 96, 24, size=TYPE["footer"], color=C["cool"], align="right", warn_overflow=False)
     set_speaker_notes(s, notes)
+    apply_entrance_beats(s, beats, mode=motion, transition="fade", transition_ms=450)
     return s
 
 
@@ -1042,11 +1138,13 @@ def build_dual_matrix_slide(
     section: str = "OVERVIEW",
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
 ):
     """Build a symmetric Dual-Pillar Overview Matrix (Left light panel vs Right dark #203663 panel)."""
     s = add_blank_slide(prs)
-    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left, motion=motion)
 
+    b_left = len(s.shapes)
     panel(s, 64, 194, 564, 438, C["pale"], C["rule"], 12)
     rect(s, 64, 194, 564, 6, C["blue"])
     badge(s, 84, 210, 166, 28, left_badge, C["blue"], C["white"], 13.8)
@@ -1059,7 +1157,9 @@ def build_dual_matrix_slide(
         text(s, d, 146, y + 36, 450, 24, size=14.4, color=C["muted"])
     panel(s, 84, 566, 524, 50, C["accentBg"], C["blue"], 8, 1)
     text(s, left_footer, 98, 566, 496, 50, size=14.8, color=C["navy"], bold=True, vertical_alignment="middle", auto_fit=True)
+    left_shps = list(s.shapes)[b_left:]
 
+    b_right = len(s.shapes)
     panel(s, 652, 194, 564, 438, C["navy"], "none", 12)
     rect(s, 652, 194, 564, 6, C["cyan"])
     badge(s, 672, 210, 166, 28, right_badge, C["cyan"], C["navy"], 13.8)
@@ -1072,8 +1172,18 @@ def build_dual_matrix_slide(
         text(s, d, 734, y + 36, 450, 24, size=14.4, color=C["cool"])
     panel(s, 672, 566, 524, 50, C["blue"], "none", 8)
     text(s, right_footer, 686, 566, 496, 50, size=14.8, color=C["white"], bold=True, vertical_alignment="middle", auto_fit=True)
+    right_shps = list(s.shapes)[b_right:]
 
     foot(s, takeaway)
+    apply_entrance_beats(
+        s,
+        [
+            {"shapes": left_shps, "effect": "fade", "trigger": "auto"},
+            {"shapes": right_shps, "effect": "float_up", "trigger": "click", "stagger_ms": 180},
+        ],
+        mode=motion,
+        transition="fade",
+    )
     return s
 
 
@@ -1090,10 +1200,11 @@ def build_four_layer_arch_slide(
     section: str = "ARCHITECTURE",
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
 ):
     """Build a native editable 4-layer architecture stack (evolution bar + 4 stacked tiers)."""
     s = add_blank_slide(prs)
-    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left, motion=motion)
 
     step_styles = [(C["pale"], C["navy"], C["rule"]), (C["blue"], C["white"], "none"), (C["navy"], C["white"], "none")]
     for i, lbl in enumerate(evolution_steps[:3]):
@@ -1106,7 +1217,9 @@ def build_four_layer_arch_slide(
 
     layer_ys = [238, 338, 438, 538]
     layer_hs = [88, 90, 88, 88]
+    tier_shapes: list[list[Any]] = []
     for li, layer in enumerate(layers[:4]):
+        b0 = len(s.shapes)
         ly, lh = layer_ys[li], layer_hs[li]
         dark = bool(layer.get("dark", li == 1))
         panel(s, 64, ly, 1152, lh, C["navy"] if dark else C["pale"], "none" if dark else C["rule"], 12)
@@ -1123,8 +1236,20 @@ def build_four_layer_arch_slide(
         if li < 3:
             text(s, "↓", 260, ly + lh - 3, 24, 16, size=14, color=C["navy"], bold=True, align="center", warn_overflow=False, allow_small=True)
             text(s, "↓", 996, ly + lh - 3, 24, 16, size=14, color=C["navy"], bold=True, align="center", warn_overflow=False, allow_small=True)
+        tier_shapes.append(list(s.shapes)[b0:])
 
     foot(s, takeaway)
+    # 3 crisp story beats (bottom foundation -> dark core engine -> top delivery tier)
+    beats: list[dict[str, Any]] = []
+    if len(tier_shapes) >= 4:
+        beats = [
+            {"shapes": tier_shapes[2] + tier_shapes[3], "effect": "fade", "trigger": "auto"},
+            {"shapes": tier_shapes[1], "effect": "wipe", "direction": "left", "trigger": "click", "stagger_ms": 160},
+            {"shapes": tier_shapes[0], "effect": "float_up", "trigger": "click", "stagger_ms": 160},
+        ]
+    elif tier_shapes:
+        beats = [{"shapes": shps, "effect": "fade", "trigger": "auto" if idx == 0 else "click"} for idx, shps in enumerate(tier_shapes)]
+    apply_entrance_beats(s, beats, mode=motion, transition="fade")
     return s
 
 
@@ -1145,19 +1270,24 @@ def build_impact_bento_slide(
     section: str = "IMPACT",
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
 ):
     """Build a Quantified Impact Bento slide (4 KPI cards + native editable comparison table + dark right panel)."""
     s = add_blank_slide(prs)
-    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left, motion=motion)
 
+    beats: list[dict[str, Any]] = []
     for i, k in enumerate(kpis[:4]):
+        b0 = len(s.shapes)
         dark = bool(k.get("dark", i == 3))
         bar = k.get("bar", C["cyan"] if dark else C["blue"])
         tbg = k.get("tag_bg", C["cyan"] if dark else bar)
         tfg = k.get("tag_fg", C["navy"] if dark else C["white"])
         ic = load_icon(k["icon"], C["cyan"] if dark else bar) if k.get("icon") else None
         kpi_card(s, x=64 + i * 292, y=190, tag=k["tag"], metric=k["metric"], sub=k["sub"], dark=dark, bar=bar, tag_bg=tbg, tag_fg=tfg, icon_svg=ic)
+        beats.append({"shapes": list(s.shapes)[b0:], "effect": "float_up", "trigger": "auto", "stagger_ms": 110})
 
+    b_tbl = len(s.shapes)
     panel(s, 64, 318, 708, 316, C["pale"], C["rule"], 12)
     rect(s, 64, 318, 708, 4, C["blue"])
     badge(s, 80, 328, 264, 24, table_badge, C["navy"], C["white"], 13.5)
@@ -1174,7 +1304,9 @@ def build_impact_bento_slide(
         bold_first_col=True,
         bold_last_col=True,
     )
+    beats.append({"shapes": list(s.shapes)[b_tbl:], "effect": "fade", "trigger": "auto", "stagger_ms": 140})
 
+    b_sci = len(s.shapes)
     panel(s, 788, 318, 428, 316, C["navy"], "none", 12)
     rect(s, 788, 318, 428, 4, C["cyan"])
     icon_tile(s, load_icon("zap", C["cyan"]), 804, 327, 26, C["darkCard"], C["darkRule"], 6)
@@ -1187,8 +1319,10 @@ def build_impact_bento_slide(
         rect(s, 804, y, 4, 60, bar_c)
         text(s, h, 818, y + 4, 374, 22, size=15.0, color=C["white"], bold=True)
         text(s, d, 818, y + 26, 374, 32, size=14.0, color=C["cool"], line_spacing=1.14, auto_fit=True)
+    beats.append({"shapes": list(s.shapes)[b_sci:], "effect": "fade", "trigger": "auto", "stagger_ms": 140})
 
     foot(s, takeaway)
+    apply_entrance_beats(s, beats, mode=motion, transition="fade")
     return s
 
 
@@ -1209,11 +1343,13 @@ def build_reflection_guardrail_slide(
     section: str = "REFLECTION",
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
 ):
     """Build a Sober Reflection + Security Guardrails slide (2x2 bottlenecks + dark right L1/L2/L3 card)."""
     s = add_blank_slide(prs)
-    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left, motion=motion)
 
+    b_left = len(s.shapes)
     accents = [C["blue"], C["navy"], C["cyan"], C["success"]]
     for i, item in enumerate(bottlenecks[:4]):
         col, row = i % 2, i // 2
@@ -1228,7 +1364,9 @@ def build_reflection_guardrail_slide(
         text(s, item["pain"], x + 16, y + 70, 322, 50, size=14.4, color=C["muted"], line_spacing=1.20)
         panel(s, x + 16, y + 126, 322, 72, C["white"], acc, 8, 1.1)
         text(s, item["fix"], x + 26, y + 132, 302, 60, size=14.4, color=C["ink"], line_spacing=1.20)
+    left_shps = list(s.shapes)[b_left:]
 
+    b_right = len(s.shapes)
     panel(s, 808, 194, 408, 432, C["navy"], "none", 12)
     rect(s, 808, 194, 408, 5, C["cyan"])
     icon_tile(s, load_icon("shield-check", C["cyan"]), 826, 210, 30, C["darkCard"], C["darkRule"], 8)
@@ -1245,8 +1383,18 @@ def build_reflection_guardrail_slide(
         rect(s, 826, y, 5, 72, bar_col)
         text(s, lvl, 842, y + 6, 344, 22, size=15.5, color=C["white"], bold=True)
         text(s, desc, 842, y + 30, 344, 38, size=14.0, color=C["cool"], line_spacing=1.18)
+    right_shps = list(s.shapes)[b_right:]
 
     foot(s, takeaway)
+    apply_entrance_beats(
+        s,
+        [
+            {"shapes": left_shps, "effect": "fade", "trigger": "auto"},
+            {"shapes": right_shps, "effect": "float_up", "trigger": "click", "stagger_ms": 180},
+        ],
+        mode=motion,
+        transition="fade",
+    )
     return s
 
 
@@ -1265,6 +1413,7 @@ def build_roadmap_slide(
     section: str = "CLOSING",
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
 ):
     """Build a dark #203663 3-horizon closing roadmap slide with mandatory reverse brand logo."""
     s = add_blank_slide(prs)
@@ -1275,14 +1424,18 @@ def build_roadmap_slide(
     text(s, title, 64, 102, 1152, 50, size=TYPE["title"], color=C["white"], bold=True, auto_fit=True, warn_overflow=False)
     text(s, sub, 64, 154, 1152, 30, size=TYPE["subtitle"], color=C["cool"], auto_fit=True, warn_overflow=False)
 
+    beats: list[dict[str, Any]] = []
     for i, m in enumerate(horizons[:3]):
+        b0 = len(s.shapes)
         x = 64 + i * 392
         is_mid = i == 1
         panel(s, x, 198, 368, 214, C["blue"] if is_mid else C["darkCard"], "none" if is_mid else C["darkRule"], 14)
         badge(s, x + 22, 214, 186, 28, m["badge"], C["cyan"], C["navy"], 13.8)
         text(s, m["title"], x + 22, 250, 324, 34, size=23.0, color=C["white"], bold=True)
         text(s, m["bullets"], x + 22, 292, 324, 110, size=15.5, color=C["white"] if is_mid else C["cool"], line_spacing=1.22, spacing_after=5)
+        beats.append({"shapes": list(s.shapes)[b0:], "effect": "float_up", "trigger": "auto", "stagger_ms": 140})
 
+    b_comm = len(s.shapes)
     rect(s, 64, 428, 1152, 1, C["darkRule"])
     text(s, commitments_title, 64, 442, 1152, 28, size=18.5, color=C["cyan"], bold=True)
     for i, (icon_id, h, d) in enumerate(commitments[:3]):
@@ -1293,14 +1446,17 @@ def build_roadmap_slide(
 
     text(s, closing_line, 64, 606, 700, 32, size=20.5, color=C["white"], bold=True, auto_fit=True)
     text(s, motto, 772, 612, 444, 24, size=14.0, color=C["cool"], align="right", warn_overflow=False)
+    beats.append({"shapes": list(s.shapes)[b_comm:], "effect": "fade", "trigger": "auto", "stagger_ms": 160})
+
     text(s, footer_left, 64, 678, 960, 24, size=TYPE["footer"], color=C["cool"], warn_overflow=False)
     text(s, f"{slide_num:02d} / {total}", 1120, 678, 96, 24, size=TYPE["footer"], color=C["cool"], align="right", warn_overflow=False)
     set_speaker_notes(s, notes)
+    apply_entrance_beats(s, beats, mode=motion, transition="fade")
     return s
 
 
 # =========================================================================
-# Chart-First Declarative Executive Builders (v1.4)
+# Chart-First Declarative Executive Builders (v1.4 + v1.5 Motion)
 # =========================================================================
 
 
@@ -1323,12 +1479,14 @@ def build_chart_insight_slide(
     section: str = "INSIGHT",
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
 ):
     """Chart-First Slide: Left 62% native editable chart + Right 38% dark hero conclusion + 2–3 insight cards."""
     s = add_blank_slide(prs)
-    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left, motion=motion)
 
-    # Left 62% chart panel
+    # Beat 1 (auto): Left 62% chart panel
+    b_chart = len(s.shapes)
     panel_fill = C["navy"] if chart_dark else C["pale"]
     panel_line = "none" if chart_dark else C["rule"]
     panel(s, 64, 194, 710, 438, panel_fill, panel_line, 12)
@@ -1338,15 +1496,20 @@ def build_chart_insight_slide(
     render_vi_chart(s, chart, x=78, y=242, w=682, h=chart_h, theme="dark" if chart_dark else "light")
     if chart_caption:
         text(s, chart_caption, 84, 594, 670, 28, size=14.0, color=C["cool"] if chart_dark else C["muted"], auto_fit=True)
+    chart_shps = list(s.shapes)[b_chart:]
 
-    # Right 38% hero conclusion card + insight stack
+    # Beat 2 (click in hybrid/click): Right 38% hero conclusion card
+    b_hero = len(s.shapes)
     rx, rw = 792, 424
     panel(s, rx, 194, rw, 146, C["navy"], "none", 12)
     rect(s, rx, 194, rw, 5, C["cyan"])
     badge(s, rx + 18, 210, 176, 24, hero_badge, C["cyan"], C["navy"], 13.5)
     text(s, hero_metric, rx + 18, 242, rw - 36, 40, size=28.0, color=C["white"], bold=True, auto_fit=True)
     text(s, hero_desc, rx + 18, 286, rw - 36, 46, size=14.4, color=C["cool"], line_spacing=1.18, auto_fit=True)
+    hero_shps = list(s.shapes)[b_hero:]
 
+    # Beat 3 (click in hybrid/click): Right insight stack
+    b_ins = len(s.shapes)
     items = insights[:3]
     n_ins = max(1, len(items))
     avail_h = 278
@@ -1361,8 +1524,19 @@ def build_chart_insight_slide(
         icon_tile(s, load_icon(icon_id, acc if acc != C["cyan"] else C["navy"]), rx + 16, cy + (card_h - 34) / 2.0, 34, C["white"], C["rule"], 7)
         text(s, h_txt, rx + 62, cy + 10, rw - 76, 24, size=16.0, color=C["navy"], bold=True, auto_fit=True)
         text(s, d_txt, rx + 62, cy + 36, rw - 76, max(36, card_h - 44), size=14.0, color=C["muted"], line_spacing=1.16, auto_fit=True)
+    ins_shps = list(s.shapes)[b_ins:]
 
     foot(s, takeaway)
+    apply_entrance_beats(
+        s,
+        [
+            {"shapes": chart_shps, "effect": "fade", "trigger": "auto", "chart_build": _chart_build_hint(chart)},
+            {"shapes": hero_shps, "effect": "float_up", "trigger": "click", "stagger_ms": 160},
+            {"shapes": ins_shps, "effect": "float_up", "trigger": "click", "stagger_ms": 160},
+        ],
+        mode=motion,
+        transition="fade",
+    )
     return s
 
 
@@ -1385,28 +1559,40 @@ def build_dual_chart_slide(
     section: str = "ANALYTICS",
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
 ):
     """Chart-First Slide: Side-by-side dual native editable charts (independently Light or Dark themed)."""
     s = add_blank_slide(prs)
-    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left, motion=motion)
 
     cols = [
         (64, left_badge, left_chart, left_caption, left_dark, C["blue"]),
         (650, right_badge, right_chart, right_caption, right_dark, C["cyan"]),
     ]
-    for x, b_txt, ch_spec, cap, is_dark, accent in cols:
+    col_beats: list[dict[str, Any]] = []
+    for ci, (x, b_txt, ch_spec, cap, is_dark, accent) in enumerate(cols):
+        b0 = len(s.shapes)
         panel(s, x, 194, 566, 438, C["navy"] if is_dark else C["pale"], "none" if is_dark else C["rule"], 12)
         rect(s, x, 194, 566, 5, C["cyan"] if is_dark else accent)
         bw = min(340, max(200, len(b_txt) * 15 + 36))
         badge(s, x + 18, 208, bw, 26, b_txt, C["cyan"] if is_dark else C["navy"], C["navy"] if is_dark else C["white"], 13.8)
         render_vi_chart(s, ch_spec, x=x + 14, y=242, w=538, h=332, theme="dark" if is_dark else "light")
-        # Crisp analytical caption bar at bottom of card
         cap_bg = C["darkCard"] if is_dark else C["white"]
         cap_bd = C["darkRule"] if is_dark else C["rule"]
         panel(s, x + 16, 582, 534, 38, cap_bg, cap_bd, 8)
         text(s, cap, x + 28, 582, 510, 38, size=14.2, color=C["white"] if is_dark else C["ink"], bold=True, vertical_alignment="middle", auto_fit=True)
+        col_beats.append(
+            {
+                "shapes": list(s.shapes)[b0:],
+                "effect": "fade" if ci == 0 else "float_up",
+                "trigger": "auto" if ci == 0 else "click",
+                "stagger_ms": 180,
+                "chart_build": _chart_build_hint(ch_spec),
+            }
+        )
 
     foot(s, takeaway)
+    apply_entrance_beats(s, col_beats, mode=motion, transition="fade")
     return s
 
 
@@ -1428,32 +1614,41 @@ def build_kpi_chart_dashboard_slide(
     section: str = "DASHBOARD",
     notes: str = "",
     footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
 ):
     """Executive Cockpit: Top 4 KPI cards + Bottom Left main native chart (61%) + Right secondary chart (39%)."""
     s = add_blank_slide(prs)
-    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left, motion=motion)
 
+    beats: list[dict[str, Any]] = []
     for i, k in enumerate(kpis[:4]):
+        b0 = len(s.shapes)
         dark = bool(k.get("dark", i == 3))
         bar = k.get("bar", C["cyan"] if dark else C["blue"])
         tbg = k.get("tag_bg", C["cyan"] if dark else bar)
         tfg = k.get("tag_fg", C["navy"] if dark else C["white"])
         ic = load_icon(k["icon"], C["cyan"] if dark else bar) if k.get("icon") else None
         kpi_card(s, x=64 + i * 292, y=190, tag=k["tag"], metric=k["metric"], sub=k["sub"], dark=dark, bar=bar, tag_bg=tbg, tag_fg=tfg, icon_svg=ic)
+        beats.append({"shapes": list(s.shapes)[b0:], "effect": "float_up", "trigger": "auto", "stagger_ms": 110})
 
     # Bottom Left (696px)
+    b_l = len(s.shapes)
     panel(s, 64, 318, 696, 316, C["navy"] if left_dark else C["pale"], "none" if left_dark else C["rule"], 12)
     rect(s, 64, 318, 696, 4, C["cyan"] if left_dark else C["blue"])
     badge(s, 80, 328, min(320, max(210, len(left_badge) * 15 + 32)), 24, left_badge, C["cyan"] if left_dark else C["navy"], C["navy"] if left_dark else C["white"], 13.5)
     render_vi_chart(s, left_chart, x=76, y=358, w=672, h=268, theme="dark" if left_dark else "light")
+    beats.append({"shapes": list(s.shapes)[b_l:], "effect": "fade", "trigger": "auto", "stagger_ms": 140, "chart_build": _chart_build_hint(left_chart)})
 
     # Bottom Right (440px)
+    b_r = len(s.shapes)
     panel(s, 776, 318, 440, 316, C["navy"] if right_dark else C["pale"], "none" if right_dark else C["rule"], 12)
     rect(s, 776, 318, 440, 4, C["cyan"] if right_dark else C["blue"])
     badge(s, 792, 328, min(320, max(200, len(right_badge) * 15 + 32)), 24, right_badge, C["cyan"] if right_dark else C["navy"], C["navy"] if right_dark else C["white"], 13.5)
     render_vi_chart(s, right_chart, x=788, y=358, w=416, h=268, theme="dark" if right_dark else "light")
+    beats.append({"shapes": list(s.shapes)[b_r:], "effect": "fade", "trigger": "auto", "stagger_ms": 140, "chart_build": _chart_build_hint(right_chart)})
 
     foot(s, takeaway)
+    apply_entrance_beats(s, beats, mode=motion, transition="fade")
     return s
 
 

@@ -123,15 +123,36 @@ def attach_video_to_largest_pic(
     )
     new_rels = rels_text.replace("</Relationships>", f"{rel_entries}</Relationships>", 1)
 
-    timing_xml = (
-        f'<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot">'
-        f'<p:childTnLst><p:video><p:cMediaNode vol="80000">'
-        f'<p:cTn id="2" fill="remove" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn>'
+    existing_ctn_ids = [int(x) for x in re.findall(r'<p:cTn\b[^>]*\bid="(\d+)"', new_xml)]
+    vid_ctn_id = (max(existing_ctn_ids) + 1) if existing_ctn_ids else 2
+    video_node_xml = (
+        f'<p:video><p:cMediaNode vol="80000">'
+        f'<p:cTn id="{vid_ctn_id}" fill="remove" display="0"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst></p:cTn>'
         f'<p:tgtEl><p:spTgt spid="{found_pic_id}"/></p:tgtEl>'
-        f"</p:cMediaNode></p:video></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>"
+        f"</p:cMediaNode></p:video>"
     )
     if "<p:timing" not in new_xml:
-        new_xml = new_xml.replace("</p:sld>", f"{timing_xml}</p:sld>", 1)
+        timing_xml = (
+            f'<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot">'
+            f"<p:childTnLst>{video_node_xml}</p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>"
+        )
+        # Insert <p:timing> strictly BEFORE <p:extLst> (or </p:sld>) to obey ISO/IEC 29500 <p:sld> child order
+        if "<p:extLst" in new_xml and new_xml.rfind("<p:extLst") > new_xml.rfind("</p:cSld>"):
+            pos = new_xml.rfind("<p:extLst")
+            new_xml = new_xml[:pos] + timing_xml + new_xml[pos:]
+        else:
+            new_xml = new_xml.replace("</p:sld>", f"{timing_xml}</p:sld>", 1)
+    else:
+        # Coexist cleanly with existing entrance animations: inject <p:video> into tmRoot's <p:childTnLst>
+        if f'<p:spTgt spid="{found_pic_id}"/>' not in new_xml or "<p:video" not in new_xml:
+            tm_pat = re.compile(
+                r'(<p:cTn\b[^>]*nodeType="tmRoot"[^>]*>\s*<p:childTnLst>)',
+                re.DOTALL,
+            )
+            if tm_pat.search(new_xml):
+                new_xml = tm_pat.sub(lambda m: m.group(1) + video_node_xml, new_xml, count=1)
+            else:
+                new_xml = new_xml.replace("</p:childTnLst>", f"{video_node_xml}</p:childTnLst>", 1)
 
     return new_xml.encode("utf-8"), new_rels.encode("utf-8"), True
 
