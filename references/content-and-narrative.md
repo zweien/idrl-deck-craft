@@ -35,6 +35,19 @@ See [../examples/sample-deck-outline.md](../examples/sample-deck-outline.md) for
 - **Warm, direct researcher voice ("活人感")**: Write as practitioners who built and operate these tools daily. Use concrete, plain descriptions of outcomes and ownership ("踏实把事做深，让管理提质、科研提速") in place of inflated buzzwords or stiff bureaucratic formulas.
 - **Constraint-as-Advantage framing ("戴着脚镣跳舞")**: Present physical-isolation and compact-compute realities (e.g., intranet 8× DGX Spark vs internet H200/A100 cluster) upfront, and connect them directly to pragmatic architecture choices (MoE lightweight models for concurrency, local rules before LLM calls, deterministic solvers for physics).
 - **Accurate CLI vs UI layering**: Express both halves cleanly — keep the backend maximally **CLI/MCP-friendly** so Agents invoke capabilities reliably, while placing user-facing entry points inside **DingTalk chat and web UIs** so non-coders operate without touching a terminal.
+- **Closing Slide Etiquette — NEVER use 「谢谢聆听 / 感谢聆听」**:
+  - **Why it is wrong**: In formal Chinese, 「聆听」 carries a strict hierarchical direction (subordinate/junior attentively listening to a superior/elder's instruction, e.g. 聆听教诲 / 聆听领导讲话). Addressing leaders, reviewers, or an audience with 「谢谢聆听」 reverses that hierarchy and sounds impolite.
+  - **Recommended Closing Lines by Occasion (分场合推荐结束语)**:
+
+| 汇报场合 | 推荐尾页展示主语 / 结束语 | 备选简短版（适合收尾页底栏） |
+| :--- | :--- | :--- |
+| **向领导 / 上级工作汇报** | `汇报完毕 · 敬请各位领导批评指正！` | `感谢各位领导指导 · 敬请指正` |
+| **科研项目评审 / 开题 / 结题答辩** | `汇报完毕 · 敬请各位专家批评指正！` | `敬请各位专家批评指正` |
+| **同行技术交流 / 学术研讨 / 分享** | `感谢倾听 · 欢迎交流探讨！` | `感谢倾听 · 欢迎批评交流` |
+| **跨团队协作 / 内部复盘 / 动员** | `谢谢大家 · 欢迎一起把好工具用起来！` | `谢谢大家 · 欢迎交流建议` |
+| **极简通用稳妥版（任何场合不出错）** | `汇报完毕 · 谢谢大家，敬请指正！` | `谢谢大家 · 敬请指正` |
+
+  - `audit_deck.py` automatically flags `谢谢聆听 / 感谢聆听 / 敬请聆听` in both visible slides and speaker notes by default.
 
 ## 4. Speaker Notes, Markdown Scripts & Timed Delivery
 

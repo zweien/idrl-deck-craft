@@ -334,6 +334,19 @@ class IdlDeckCraftSuite(unittest.TestCase):
                 "Audit must FAIL when a slide exceeds max_click_beats",
             )
 
+            # C) Verify audit_deck flags improper Chinese closing etiquette ('谢谢聆听')
+            prs_et = kit.open_blank_deck()
+            se = kit.add_blank_slide(prs_et)
+            kit.style_slide(se, slide_num=1, total=1, section="CLOSING", title="汇报总结", sub="收尾页礼仪校验测试", motion="none")
+            kit.text(se, "谢谢聆听！", 64, 240, 400, 48, size=kit.TYPE["title"])
+            et_pptx = tmp_dir / "bad-etiquette.pptx"
+            kit.save_deck(prs_et, et_pptx)
+            self.assertEqual(
+                audit_deck.audit_pptx(str(et_pptx), 1, [], [], "Microsoft YaHei", None, False, True),
+                1,
+                "Audit must FAIL when slide uses improper '谢谢聆听'",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

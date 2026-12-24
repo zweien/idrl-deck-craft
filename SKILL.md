@@ -63,6 +63,7 @@ Read [references/content-and-narrative.md](references/content-and-narrative.md) 
 1. Structure comprehensive reports around the 7-act executive arc:
    `Context & Architecture → Foundations & Proof → Dual-Track Matrix → Track 01 (Ops & R&D Paradigm) → Track 02 (Core Research) → Quantified Impact Ledger → 3-Slide Grounded Closing`.
 2. Reserve slide canvas for crisp, scannable conclusions (*breathing room*); place extended context, anecdotes, and transitions in `speakerNotes` and the companion script.
+3. **Chinese Closing Etiquette**: NEVER write 「谢谢聆听 / 感谢聆听」 on the final slide or in speaker notes (敬谦错位). Pick an occasion-matched closing line from [references/content-and-narrative.md](references/content-and-narrative.md) (e.g., 领导汇报用 `汇报完毕 · 敬请各位领导批评指正！`, 专家评审用 `敬请各位专家批评指正！`, 技术交流用 `感谢倾听 · 欢迎交流探讨！`).
 
 **Completion criterion**: Every slide has a defined role, archetype, media slot, and verified key takeaway, with consistent terminology across the whole outline.
 

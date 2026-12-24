@@ -33,6 +33,7 @@ NS = {
 
 REPO_URL_RE = re.compile(r"(https?://)?(github\.com|gitlab\.[a-z0-9.-]+)/\S+", re.IGNORECASE)
 PLACEHOLDER_RE = re.compile(r"(待补充|配图占位)")
+ETIQUETTE_RE = re.compile(r"(谢谢聆听|感谢聆听|多谢聆听|敬请聆听)")
 
 
 def resolve_rel_target(rels_path: str, target: str) -> str:
@@ -172,6 +173,13 @@ def audit_pptx(
                 if term in full_text:
                     issues.append(f"P{idx:02d} slide text contains forbidden term {term!r}")
 
+            et_m = ETIQUETTE_RE.search(full_text)
+            if et_m:
+                issues.append(
+                    f"P{idx:02d} slide text contains improper Chinese etiquette {et_m.group(0)!r} (敬谦错位) — "
+                    f"replace with '汇报完毕 · 敬请各位领导批评指正！' (领导汇报) or '感谢倾听 · 欢迎交流探讨！' (技术交流)"
+                )
+
             # Explicit font uniformity check
             if require_font:
                 for tag_name in ("latin", "ea", "cs"):
@@ -252,6 +260,12 @@ def audit_pptx(
                         for term in forbid_terms:
                             if term in ntext:
                                 issues.append(f"P{idx:02d} speaker notes contain forbidden term {term!r}")
+                        et_nm = ETIQUETTE_RE.search(ntext)
+                        if et_nm:
+                            issues.append(
+                                f"P{idx:02d} speaker notes contain improper Chinese etiquette {et_nm.group(0)!r} (敬谦错位) — "
+                                f"replace with '敬请批评指正' or '感谢倾听'"
+                            )
 
             if _has_header_logo(root, srels_map, rels_path, z, all_names):
                 logos_present += 1
