@@ -11,8 +11,9 @@
   <a href="https://github.com/zweien/idrl-deck-craft/actions/workflows/ci.yml"><img src="https://github.com/zweien/idrl-deck-craft/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/zweien/idrl-deck-craft/releases"><img src="https://img.shields.io/github/v/release/zweien/idrl-deck-craft?color=236db9&label=release" alt="Release" /></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-203663?logo=python&logoColor=white" alt="Python 3.10+" />
-  <img src="https://img.shields.io/badge/offline_icons-187_SVGs_%2B_PNG_masks-56c0e5" alt="187 Offline Icons" />
-  <img src="https://img.shields.io/badge/native_charts-8_families-16734a" alt="8 Native Charts" />
+  <img src="https://img.shields.io/badge/offline_icons-211_SVGs_%2B_PNG_masks-56c0e5" alt="211 Offline Icons" />
+  <img src="https://img.shields.io/badge/declarative_builders-13_archetypes-16734a" alt="13 Declarative Builders" />
+  <img src="https://img.shields.io/badge/native_charts-8_families-236db9" alt="8 Native Charts" />
   <img src="https://img.shields.io/badge/license-MIT-52637a" alt="MIT License" />
 </p>
 
@@ -93,9 +94,33 @@
   </tr>
   <tr>
     <td width="50%" align="center">
+      <img src="docs/images/slide-gantt-swimlane.webp" alt="多项目研发效能甘特泳道图" width="100%" /><br />
+      <b>多项目研发效能甘特泳道 × 菱形里程碑</b><br />
+      <sub><code>build_timeline_swimlane_slide()</code> · 原生可拖动阶段条与擦除动效</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/slide-comparison-matrix.webp" alt="技术路线选型对比矩阵" width="100%" /><br />
+      <b>技术方案选型对比矩阵 × 推荐列高亮</b><br />
+      <sub><code>build_comparison_matrix_slide()</code> · 绿/黄/红语义徽章 + 底部裁决条</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/slide-flow-diagram.webp" alt="多域装备智能协同原生流程图" width="100%" /><br />
+      <b>多阶段原生可编辑节点流程图 + 闭环反馈</b><br />
+      <sub><code>build_flow_diagram_slide()</code> · 告别模糊 Mermaid 截图，100% 原生可改</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/slide-equipment-icons.webp" alt="24 枚新增统一 2px 常见装备矢量图标" width="100%" /><br />
+      <b>新增 24 枚统一 2px 常见装备矢量图标（总计 211 枚）</b><br />
+      <sub>高超/飞翼/预警机/空间站/蜂群/USV/UUV/相控阵 · 全配 128px 老版兼容 PNG 掩码</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
       <img src="docs/images/slide-4layer-arch.webp" alt="四层原生可编辑总体架构图" width="100%" /><br />
       <b>四层原生可编辑总体架构图</b><br />
-      <sub><code>build_four_layer_arch_slide()</code> + 187 枚 SVG/PNG 双兼容离线图标</sub>
+      <sub><code>build_four_layer_arch_slide()</code> + 211 枚 SVG/PNG 双兼容离线图标</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/images/slide-cover.webp" alt="深蓝科技风封面页" width="100%" /><br />
@@ -171,9 +196,9 @@ save_deck(prs, "executive-report.pptx")
 | 能力维度 | 内置清单 |
 | :--- | :--- |
 | **8 类原生 `<c:chart>` 图表** | `bar/hbar`（焦点高亮） · `stacked/stacked_100`（自动归一化） · `line` · `combo`（真双轴柱线） · `donut`（中心 KPI） · `radar`（半透明填充） · `scatter/bubble`（帕累托 / ROI 四象限） · `area` · `waterfall`（全版本兼容瀑布桥）；全部支持 **浅底 / 深蓝双主题** |
-| **9 类声明式高阶页型** | **图表主导**：`build_chart_insight_slide` · `build_dual_chart_slide` · `build_kpi_chart_dashboard_slide`<br>**叙事架构**：`build_cover_slide` · `build_four_layer_arch_slide` · `build_dual_matrix_slide` · `build_impact_bento_slide` · `build_reflection_guardrail_slide` · `build_roadmap_slide` |
+| **13 类声明式高阶页型** | **科研工程图解（v1.6）**：`build_media_showcase_slide`（16:9 视频演示） · `build_timeline_swimlane_slide`（甘特泳道） · `build_comparison_matrix_slide`（选型矩阵） · `build_flow_diagram_slide`（节点流程图）<br>**图表主导**：`build_chart_insight_slide` · `build_dual_chart_slide` · `build_kpi_chart_dashboard_slide`<br>**叙事架构**：`build_cover_slide` · `build_four_layer_arch_slide` · `build_dual_matrix_slide` · `build_impact_bento_slide` · `build_reflection_guardrail_slide` · `build_roadmap_slide` |
 | **克制动效系统（`idrl_motion.py`）** | **切换**：`fade` / `push` / `wipe` / `morph`（`<mc:AlternateContent>` 老版 Office 自动降级 `fade`）<br>**入场**：`fade` / `wipe` / `float_up` + 原生图表分步（`category` / `series`），与 `embed_video.py` 内嵌 MP4 视频 100% 共存 |
-| **187 枚双兼容离线图标** | 覆盖空天装备（20）、海陆指挥（20）、前沿 AI/量子/AR（20）、物理场/数学/3D（20）、通信能源测试（20）、架构安全/科研/办公（62）、大模型与工程生态 Logo（25）；全部同步写入 **SVG 矢量 + 128px 着色 PNG 掩码**，无需 `cairosvg` |
+| **211 枚双兼容离线图标** | 覆盖空天装备（30，含高超/飞翼/预警机/空间站/风洞/航发）、海陆与无人指挥（34，含蜂群/USV/UUV/UGV/相控阵/指控中心/电子对抗）、前沿 AI/量子/AR（20）、物理场/数学/3D（20）、通信能源测试（20）、架构安全/科研/办公（62）、大模型与工程生态 Logo（25）；全部同步写入 **SVG 矢量 + 128px 着色 PNG 掩码**，无需 `cairosvg` |
 | **2 份开箱离线人工包** | `assets/packs/IDRL-离线图标与流程示意图库.pptx`（14 页图标与 10 套原生流程模板）+ `IDRL-离线图标速查器.html`（~191 KB 零联网浏览器检索改色导出 PNG/SVG） |
 
 ---

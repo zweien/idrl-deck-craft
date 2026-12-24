@@ -38,7 +38,7 @@
       "label": "大模型与工程生态 Logo"
     }
   ],
-  "count": 187,
+  "count": 211,
   "items": [
     {
       "id": "air-force",
@@ -1722,6 +1722,198 @@
       "keywords": "大模型 智谱 GLM-5.3",
       "source": "bundled-brand-svg",
       "license": "Trademark"
+    },
+    {
+      "id": "hypersonic-vehicle",
+      "name": "高超声速飞行器",
+      "category": "aerospace",
+      "keywords": "高超声速 乘波体 滑翔体 临近空间 飞行器 hypersonic waverider",
+      "file": "icons/hypersonic-vehicle.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "flying-wing-uav",
+      "name": "飞翼隐身无人机",
+      "category": "aerospace",
+      "keywords": "飞翼 隐身 无人机 攻击11 X47B flying wing stealth uav",
+      "file": "icons/flying-wing-uav.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "awacs-aircraft",
+      "name": "空中预警机",
+      "category": "aerospace",
+      "keywords": "预警机 空警 雷达罩 空中指挥 awacs aew airborne radar",
+      "file": "icons/awacs-aircraft.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "transport-aircraft",
+      "name": "大型运输机",
+      "category": "aerospace",
+      "keywords": "运输机 运20 重型 战略投送 大飞机 transport cargo aircraft",
+      "file": "icons/transport-aircraft.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "space-station",
+      "name": "空间站组合体",
+      "category": "aerospace",
+      "keywords": "空间站 天宫 核心舱 轨道舱 太阳帆板 space station tiangong",
+      "file": "icons/space-station.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "lunar-lander",
+      "name": "深空探测器/着陆器",
+      "category": "aerospace",
+      "keywords": "探测器 登月 着陆器 嫦娥 火星 深空 lander probe lunar deep space",
+      "file": "icons/lunar-lander.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "constellation-net",
+      "name": "低轨卫星星座",
+      "category": "aerospace",
+      "keywords": "卫星星座 低轨 星链 星间链路 组网 constellation leo satellite",
+      "file": "icons/constellation-net.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "reentry-capsule",
+      "name": "返回舱与减速伞",
+      "category": "aerospace",
+      "keywords": "返回舱 再入 降落伞 回收 载人航天 capsule reentry parachute",
+      "file": "icons/reentry-capsule.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "wind-tunnel",
+      "name": "风洞气动试验",
+      "category": "aerospace",
+      "keywords": "风洞 气动 吹风 试验段 翼型 流场 wind tunnel aerodynamics",
+      "file": "icons/wind-tunnel.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "jet-engine",
+      "name": "航空涡扇发动机",
+      "category": "aerospace",
+      "keywords": "航发 涡扇 发动机 推力 喷口 动力 jet engine turbofan propulsion",
+      "file": "icons/jet-engine.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "armored-vehicle",
+      "name": "轮式装甲车",
+      "category": "defense",
+      "keywords": "装甲车 步战车 轮式 8x8 陆战 armored vehicle apc ifv",
+      "file": "icons/armored-vehicle.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "mlrs-truck",
+      "name": "远程火箭炮/导弹车",
+      "category": "defense",
+      "keywords": "火箭炮 远火 发射车 车载导弹 机动发射 mlrs launcher truck",
+      "file": "icons/mlrs-truck.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "sam-battery",
+      "name": "防空导弹阵地",
+      "category": "defense",
+      "keywords": "防空 地空导弹 拦截 阵地 盾牌 sam air defense battery",
+      "file": "icons/sam-battery.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "uav-swarm",
+      "name": "无人机蜂群编队",
+      "category": "defense",
+      "keywords": "蜂群 无人机 集群 协同 编队 swarm uav drones multi-agent",
+      "file": "icons/uav-swarm.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "usv-boat",
+      "name": "无人水面艇 (USV)",
+      "category": "defense",
+      "keywords": "无人艇 水面艇 巡逻艇 舰艇 海洋 usv unmanned surface vessel boat",
+      "file": "icons/usv-boat.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "uuv-glider",
+      "name": "水下潜航器 (UUV)",
+      "category": "defense",
+      "keywords": "潜航器 无人潜航 水下滑翔机 UUV AUV 海洋 uuv auv glider",
+      "file": "icons/uuv-glider.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "ugv-rover",
+      "name": "地面无人车 (UGV)",
+      "category": "defense",
+      "keywords": "无人车 巡检机器人 机器狗 履带 地面无人 ugv rover unmanned ground",
+      "file": "icons/ugv-rover.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "command-center",
+      "name": "指控中心/态势大屏",
+      "category": "defense",
+      "keywords": "指控 指挥中心 态势 C4ISR 作战室 大屏 command center c4isr ops",
+      "file": "icons/command-center.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "ew-jammer",
+      "name": "电子对抗/电磁干扰",
+      "category": "defense",
+      "keywords": "电子对抗 电子战 电磁 干扰 频谱 ew jammer electronic warfare",
+      "file": "icons/ew-jammer.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "sonar-array",
+      "name": "声呐探测阵列",
+      "category": "defense",
+      "keywords": "声呐 水声 探测 海洋 声学 sonar acoustic underwater array",
+      "file": "icons/sonar-array.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "eo-pod",
+      "name": "光电吊舱/导引头",
+      "category": "defense",
+      "keywords": "光电 吊舱 红外 导引头 稳瞄 光学 eo ir pod seeker gimbal",
+      "file": "icons/eo-pod.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "phased-array",
+      "name": "相控阵雷达阵面",
+      "category": "defense",
+      "keywords": "相控阵 雷达 阵面 天线 预警 phased array radar aesa",
+      "file": "icons/phased-array.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "mobile-radar",
+      "name": "车载机动雷达站",
+      "category": "defense",
+      "keywords": "机动雷达 雷达车 车载 探测 mobile radar truck station",
+      "file": "icons/mobile-radar.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
+    },
+    {
+      "id": "anti-drone",
+      "name": "反无人机/防护穹顶",
+      "category": "defense",
+      "keywords": "反无人机 防护 穹顶 拦截 低空安防 anti drone counter uas dome",
+      "file": "icons/anti-drone.svg",
+      "source": "IDRL Tech-Line 2px (MIT)"
     }
   ]
 }

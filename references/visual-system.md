@@ -65,7 +65,13 @@ foot(s, "核心结论：字号清晰、留白充足、每页自动携带品牌 L
 save_deck(prs, "out.pptx")
 ```
 
-## 4. Proven Slide Archetypes (9 Declarative Builders in `idrl_slide_kit.py`)
+## 4. Proven Slide Archetypes (13 Declarative Builders in `idrl_slide_kit.py`)
+
+**Engineering & Research Diagram Builders (v1.6 — Zero Manual Coordinate Math)**:
+- **`build_media_showcase_slide()`**: Left 3 method/architecture tiers + Right dark `#203663` exact `16:9` media stage (`594×334px`, auto-compatible with `embed_video.py` click-to-play MP4).
+- **`build_timeline_swimlane_slide()`**: Multi-project native Gantt swimlane with period grid (`periods`), multi-color phase bars (`segments`), cyan diamond milestones, and bottom legend.
+- **`build_comparison_matrix_slide()`**: Technical option / architecture selection matrix (`3–5` options × `4–6` criteria) with green `✓` / amber `▲` / red `✕` semantic badges, elevated recommended column, and bottom dark verdict bar.
+- **`build_flow_diagram_slide()`**: Multi-stage (`3–5`) native editable node-and-arrow engineering pipeline (1–3 stacked icon nodes per stage, dark core stage option, native right-arrow chevrons, and optional dashed closed-loop feedback bar).
 
 **Chart-First Executive Builders (Prefer whenever ≥3 metrics/trends/benchmarks exist)**:
 - **`build_chart_insight_slide()`**: Left 62% framed native chart (any of the 8 types, Light or Dark) + Right 38% dark hero KPI conclusion + 2–3 insight cards.
@@ -119,9 +125,9 @@ save_deck(prs, "out.pptx")
 
 ## 6. Offline Icon Library, Equipment Silhouettes & Third-Party Logos
 
-- **Bundled offline vector catalog (`assets/icons-index.json`, 187 SVGs across 9 categories)**:
-  - **空天与无人装备 (`aerospace`, 20)**: `jet-fighter`, `stealth-bomber`, `bomber`, `light-fighter`, `air-force`, `drone`, `quadcopter`, `helicopter`, `plane`, `missile`, `missile-launcher`, `missile-pod`, `missile-swarm`, `submarine-missile`, `torpedo`, `rocket`, `satellite`, `satellite-dish`, `orbital`, `orbital-rays`.
-  - **海陆装备与感知指挥 (`defense`, 20)**: `carrier`, `battleship`, `warship`, `ship`, `submarine`, `mini-submarine`, `tank`, `battle-tank`, `turret`, `laser-turret`, `cannon`, `artillery-shell`, `battle-mech`, `robot`, `radar-sweep`, `radar-dish`, `radar`, `antenna`, `crosshair`, `target`.
+- **Bundled offline vector catalog (`assets/icons-index.json`, 211 SVGs across 9 categories)**:
+  - **空天与无人装备 (`aerospace`, 30)**: `jet-fighter`, `stealth-bomber`, `bomber`, `light-fighter`, `air-force`, `drone`, `quadcopter`, `helicopter`, `plane`, `missile`, `missile-launcher`, `missile-pod`, `missile-swarm`, `submarine-missile`, `torpedo`, `rocket`, `satellite`, `satellite-dish`, `orbital`, `orbital-rays`, + **10 new uniform 2px tech-line**: `hypersonic-vehicle`, `flying-wing-uav`, `awacs-aircraft`, `transport-aircraft`, `space-station`, `lunar-lander`, `constellation-net`, `reentry-capsule`, `wind-tunnel`, `jet-engine`.
+  - **海陆装备与感知指挥 (`defense`, 34)**: `carrier`, `battleship`, `warship`, `ship`, `submarine`, `mini-submarine`, `tank`, `battle-tank`, `turret`, `laser-turret`, `cannon`, `artillery-shell`, `battle-mech`, `robot`, `radar-sweep`, `radar-dish`, `radar`, `antenna`, `crosshair`, `target`, + **14 new uniform 2px tech-line**: `armored-vehicle`, `mlrs-truck`, `sam-battery`, `uav-swarm`, `usv-boat`, `uuv-glider`, `ugv-rover`, `command-center`, `ew-jammer`, `sonar-array`, `eo-pod`, `phased-array`, `mobile-radar`, `anti-drone`.
   - **前沿 AI、算力与智能硬件 (`tech-ai`, 20)**: `ml-model`, `quantum-circuit`, `neural-topology`, `cluster-star`, `ring-sync`, `decision-tree`, `circuit-board`, `microchip`, `memory-stick`, `hard-drive`, `edge-cluster`, `edge-node`, `supercomputer`, `iot-platform`, `ar-view`, `ar-spatial`, `vision-sense`, `biometric`, `binary-code`, `api-gateway`.
   - **物理场、数学与三维几何 (`tech-physics`, 20)**: `atom-quantum`, `orbit-mech`, `wave-sine`, `wave-pulse`, `waveform`, `aerodynamics`, `thermal-heat`, `temperature`, `fluid-waves`, `electromagnet`, `optics-prism`, `telescope`, `cad-sphere`, `axis-3d`, `rotate-3d`, `bezier-curve`, `math-fn`, `math-integral`, `matrix-fem`, `sigma-uq`.
   - **通信导航、能源与工程测试 (`tech-infra`, 20)**: `signal-5g`, `broadcast`, `radio-tower`, `wifi-mesh`, `gps-nav`, `guidance-nav`, `locate-fixed`, `global-net`, `chart-radar`, `chart-scatter`, `chart-area`, `dashboard-ops`, `solar-wing`, `battery-power`, `nuclear-env`, `genetic-dna`, `webhook-event`, `bug-repair`, `test-suite`, `microservices`.

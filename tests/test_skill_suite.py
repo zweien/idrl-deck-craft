@@ -347,6 +347,37 @@ class IdlDeckCraftSuite(unittest.TestCase):
                 "Audit must FAIL when slide uses improper '谢谢聆听'",
             )
 
+    def test_09_v16_four_engineering_builders_and_24_equipment_icons(self) -> None:
+        cat = kit.load_icon_catalog()
+        self.assertGreaterEqual(cat["count"], 211, "Icon catalog must include the 24 new 2px equipment icons (>=211)")
+        for sample_id in ("hypersonic-vehicle", "flying-wing-uav", "space-station", "uav-swarm", "phased-array", "usv-boat"):
+            svg = kit.load_icon(sample_id, kit.C["cyan"])
+            png = kit._svg_fallback_png_bytes(svg)
+            with Image.open(io.BytesIO(png)) as im:
+                self.assertEqual(im.size, (128, 128))
+                self.assertGreater(im.getchannel("A").getextrema()[1], 200, f"Mask blank for {sample_id}")
+
+        with tempfile.TemporaryDirectory(prefix="idrl_v16_") as tmp:
+            deck_path = Path(tmp) / "eng-showcase.pptx"
+            res = subprocess.run(
+                [sys.executable, str(EXAMPLES_DIR / "sample_engineering_diagrams.py"), str(deck_path)],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertTrue(deck_path.is_file(), res.stdout + res.stderr)
+            code = audit_deck.audit_pptx(
+                pptx_path=str(deck_path),
+                expected_slides=6,
+                expected_videos=[],
+                forbid_terms=[],
+                require_font="Microsoft YaHei",
+                expect_placeholders=1,  # P02 intentional dark 16:9 media placeholder
+                check_page_stamps=True,
+                check_repo_urls=True,
+            )
+            self.assertEqual(code, 0, "6-slide v1.6 engineering diagram showcase must pass full audit with 0 issues")
+
 
 if __name__ == "__main__":
     unittest.main()

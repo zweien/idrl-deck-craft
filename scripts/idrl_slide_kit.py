@@ -11,7 +11,7 @@ v1.5 First-Class Engine — works 100% offline on Windows, Kylin (银河麒麟),
   with Light & Dark themes
 - Restrained Executive Motion Engine (idrl_motion.py): fade/push/wipe/morph transitions + hybrid/auto/click/none
   progressive entrance beats + native chart build hints (coexists safely with click-to-play MP4 videos!)
-- 9 declarative executive slide builders (6 core layouts + 3 Chart-First data storytelling layouts!)
+- 13 declarative executive slide builders (6 core + 3 Chart-First + 4 Engineering/Research Diagrams!)
 """
 
 from __future__ import annotations
@@ -1648,6 +1648,481 @@ def build_kpi_chart_dashboard_slide(
     beats.append({"shapes": list(s.shapes)[b_r:], "effect": "fade", "trigger": "auto", "stagger_ms": 140, "chart_build": _chart_build_hint(right_chart)})
 
     foot(s, takeaway)
+    apply_entrance_beats(s, beats, mode=motion, transition="fade")
+    return s
+
+
+# =========================================================================
+# Engineering & Research Diagram Builders (v1.6 — 4 High-Frequency Archetypes)
+# =========================================================================
+
+
+def _resolve_color(key: str | None, default_hex: str) -> str:
+    if not key:
+        return default_hex
+    if key.startswith("#"):
+        return key
+    return C.get(key, default_hex)
+
+
+def build_media_showcase_slide(
+    prs: Presentation,
+    *,
+    slide_num: int,
+    total: int,
+    title: str,
+    sub: str,
+    tiers: list[dict[str, str]],
+    media_badge: str,
+    media_caption: str,
+    takeaway: str,
+    media_image: str | Path | None = None,
+    media_meta: str = "16:9 实机演示 · 点击播放 MP4",
+    media_icon: str = "hypersonic-vehicle",
+    placeholder_title: str = "此处嵌入 16:9 系统截图或 MP4 演示视频",
+    placeholder_hint: str = "将 16:9 截图或 MP4 首帧传入 media_image，即可配合 embed_video.py 生成点击可播演示页",
+    section: str = "RESEARCH",
+    notes: str = "",
+    footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
+):
+    """Research System + Playable MP4 / Screenshot Showcase (Left 3 method tiers + Right dark 16:9 media stage).
+
+    The right media viewport is 594x334 px (exact 16:9, 5,657,850 EMU wide > 4.5M EMU threshold),
+    so `scripts/embed_video.py --slide N --video demo.mp4` automatically binds onto the poster image!
+    """
+    s = add_blank_slide(prs)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left, motion=motion)
+
+    # Beat 1 (auto): Left 3 stacked architecture/method tiers
+    b_left = len(s.shapes)
+    items = tiers[:3]
+    n_t = max(1, len(items))
+    gap = 12
+    card_h = (438 - gap * (n_t - 1)) / n_t
+    accent_cycle = [C["blue"], C["navy"], C["success"]]
+    for i, item in enumerate(items):
+        cy = 194 + i * (card_h + gap)
+        acc = _resolve_color(item.get("accent"), accent_cycle[i % len(accent_cycle)])
+        panel(s, 64, cy, 504, card_h, C["pale"], C["rule"], 10)
+        rect(s, 64, cy, 5, card_h, acc)
+        bw = min(176, max(106, len(item.get("badge", f"0{i + 1}")) * 15 + 24))
+        badge(s, 82, cy + 12, bw, 24, item.get("badge", f"0{i + 1} 核心环节"), acc, C["white"], 13.5)
+        if item.get("icon"):
+            icon_tile(s, load_icon(item["icon"], acc), 520, cy + 10, 32, C["white"], C["rule"], 7)
+        text(s, item["title"], 82, cy + 42, 466, 26, size=17.5, color=C["navy"], bold=True, auto_fit=True)
+        text(s, item["desc"], 82, cy + 72, 468, max(44, card_h - 80), size=14.4, color=C["muted"], line_spacing=1.20, auto_fit=True)
+    left_shps = list(s.shapes)[b_left:]
+
+    # Beat 2 (click in hybrid): Right dark #203663 16:9 media showcase stage
+    b_right = len(s.shapes)
+    rx, rw = 586, 630
+    panel(s, rx, 194, rw, 438, C["navy"], "none", 12)
+    rect(s, rx, 194, rw, 5, C["cyan"])
+    icon_tile(s, load_icon(media_icon, C["cyan"]), rx + 18, 208, 30, C["darkCard"], C["darkRule"], 7)
+    mb_w = min(290, max(170, len(media_badge) * 15 + 28))
+    badge(s, rx + 56, 210, mb_w, 26, media_badge, C["cyan"], C["navy"], 13.8)
+    if media_meta:
+        text(s, media_meta, rx + 56 + mb_w + 10, 210, rw - (56 + mb_w + 28), 26, size=14.0, color=C["cool"], align="right", vertical_alignment="middle", auto_fit=True)
+
+    # Exact 16:9 media frame (594 x 334 px)
+    mx, my, mw, mh = rx + 18, 246, 594, 334
+    img_p = Path(media_image) if media_image else None
+    if img_p and img_p.is_file():
+        panel(s, mx - 2, my - 2, mw + 4, mh + 4, "#142444", C["darkRule"], 8)
+        add_image_contain(s, img_p, mx, my, mw, mh)
+    else:
+        rect(s, mx, my, mw, mh, "#172a4f", C["cyan"], radius=10, line_width=1.5, line_style="dashed")
+        badge(s, mx + 20, my + 16, 196, 28, "待补充真实截图/视频", C["cyan"], C["navy"], 13.8)
+        text(s, "建议比例 16:9", mx + mw - 150, my + 18, 130, 24, size=14.0, color=C["cool"], align="right")
+        text(s, placeholder_title, mx + 24, my + 132, mw - 48, 34, size=19.5, color=C["white"], bold=True, align="center", auto_fit=True)
+        text(s, placeholder_hint, mx + 36, my + 174, mw - 72, 64, size=14.4, color=C["cool"], align="center", line_spacing=1.22, auto_fit=True)
+
+    panel(s, rx + 18, 588, 594, 34, C["darkCard"], C["darkRule"], 8)
+    text(s, media_caption, rx + 30, 588, 570, 34, size=14.2, color=C["white"], bold=True, vertical_alignment="middle", auto_fit=True)
+    right_shps = list(s.shapes)[b_right:]
+
+    foot(s, takeaway)
+    apply_entrance_beats(
+        s,
+        [
+            {"shapes": left_shps, "effect": "fade", "trigger": "auto"},
+            {"shapes": right_shps, "effect": "float_up", "trigger": "click", "stagger_ms": 180},
+        ],
+        mode=motion,
+        transition="fade",
+    )
+    return s
+
+
+def build_timeline_swimlane_slide(
+    prs: Presentation,
+    *,
+    slide_num: int,
+    total: int,
+    title: str,
+    sub: str,
+    periods: list[str],
+    lanes: list[dict[str, Any]],
+    takeaway: str,
+    lane_col_title: str = "项目 / 研发泳道",
+    legend: list[tuple[str, str]] | None = None,
+    section: str = "ROADMAP",
+    notes: str = "",
+    footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
+):
+    """Multi-project Native Editable Gantt Swimlane Chart with period grid, colored bars & diamond milestones.
+
+    Segment `start`/`end` and milestone `at` use period-index units in `[0, len(periods)]`
+    (e.g., `start=0, end=2.5` spans from period 0 start to midway through period 2).
+    """
+    s = add_blank_slide(prs)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left, motion=motion)
+
+    b_frame = len(s.shapes)
+    panel(s, 64, 194, 1152, 438, C["pale"], C["rule"], 12)
+    rect(s, 64, 194, 1152, 4, C["blue"])
+
+    # Header bar
+    lane_x, lane_w = 80, 236
+    grid_x, grid_w = 326, 872
+    n_p = max(1, len(periods))
+    col_w = grid_w / n_p
+
+    badge(s, lane_x, 206, lane_w, 30, lane_col_title, C["navy"], C["white"], 14.0)
+    panel(s, grid_x, 206, grid_w, 30, C["white"], C["rule"], 6)
+    for pi, plbl in enumerate(periods):
+        px_col = grid_x + pi * col_w
+        text(s, str(plbl), px_col + 2, 206, col_w - 4, 30, size=14.0, color=C["navy"], bold=True, align="center", vertical_alignment="middle", auto_fit=True, warn_overflow=False)
+        if pi > 0:
+            rect(s, px_col, 240, 1, 344, C["rule"])
+
+    # Lane rows
+    lane_items = lanes[:6]
+    n_l = max(1, len(lane_items))
+    gap = 6
+    avail_h = 342
+    row_h = min(64.0, (avail_h - gap * (n_l - 1)) / n_l)
+    start_y = 244 + (avail_h - (row_h * n_l + gap * (n_l - 1))) / 2.0
+
+    for li, lane in enumerate(lane_items):
+        ry = start_y + li * (row_h + gap)
+        row_bg = C["white"] if li % 2 == 0 else "#eef3f9"
+        panel(s, lane_x, ry, lane_w, row_h, C["white"], C["rule"], 8)
+        panel(s, grid_x, ry, grid_w, row_h, row_bg, C["rule"], 8)
+        # Re-draw vertical column guides inside lane
+        for pi in range(1, n_p):
+            rect(s, grid_x + pi * col_w, ry + 2, 1, row_h - 4, C["rule"])
+
+        ic_size = min(32, int(row_h - 16))
+        tx_x = lane_x + 10
+        if lane.get("icon"):
+            icon_tile(s, load_icon(lane["icon"], C["blue"]), lane_x + 8, ry + (row_h - ic_size) / 2.0, ic_size, C["pale"], C["rule"], 7)
+            tx_x = lane_x + ic_size + 16
+        tx_w = lane_x + lane_w - tx_x - 6
+        if lane.get("sub"):
+            text(s, lane["name"], tx_x, ry + 5, tx_w, row_h * 0.50, size=15.0, color=C["navy"], bold=True, vertical_alignment="middle", auto_fit=True)
+            text(s, lane["sub"], tx_x, ry + row_h * 0.50, tx_w, row_h * 0.44, size=14.0, color=C["muted"], vertical_alignment="middle", auto_fit=True)
+        else:
+            text(s, lane["name"], tx_x, ry, tx_w, row_h, size=15.2, color=C["navy"], bold=True, vertical_alignment="middle", auto_fit=True)
+    frame_shps = list(s.shapes)[b_frame:]
+
+    # Beat 2 (click in hybrid): Native Gantt bars & diamond milestones (wipes left-to-right!)
+    b_bars = len(s.shapes)
+    bar_colors = {"blue": C["blue"], "navy": C["navy"], "cyan": C["cyan"], "success": C["success"], "warning": C["warning"]}
+    for li, lane in enumerate(lane_items):
+        ry = start_y + li * (row_h + gap)
+        has_ms = bool(lane.get("milestones"))
+        bar_h = min(28.0, row_h - 24.0) if has_ms else min(34.0, row_h - 16.0)
+        bar_y = (ry + row_h - bar_h - 6.0) if has_ms else (ry + (row_h - bar_h) / 2.0)
+        for seg in lane.get("segments", []):
+            st = max(0.0, min(float(n_p), float(seg["start"])))
+            en = max(st + 0.15, min(float(n_p), float(seg["end"])))
+            bx = grid_x + st * col_w + 2
+            bw = max(24.0, (en - st) * col_w - 4)
+            col_hex = bar_colors.get(seg.get("color", "blue"), _resolve_color(seg.get("color"), C["blue"]))
+            fg_hex = C["navy"] if col_hex.lower() == C["cyan"].lower() else C["white"]
+            panel(s, bx, bar_y, bw, bar_h, col_hex, "none", 7)
+            if seg.get("label"):
+                text(s, seg["label"], bx + 4, bar_y, bw - 8, bar_h, size=14.0, color=fg_hex, bold=True, align="center", vertical_alignment="middle", auto_fit=True, warn_overflow=False)
+
+        for ms in lane.get("milestones", []):
+            at = max(0.0, min(float(n_p), float(ms["at"])))
+            mx = grid_x + at * col_w
+            dm_sz = 14
+            dm_cy = bar_y + bar_h / 2.0
+            shp = s.shapes.add_shape(MSO_SHAPE.DIAMOND, px(mx - dm_sz / 2), px(dm_cy - dm_sz / 2), px(dm_sz), px(dm_sz))
+            shp.shadow.inherit = False
+            shp.fill.solid()
+            shp.fill.fore_color.rgb = rgb(C["cyan"])
+            shp.line.color.rgb = rgb(C["navy"])
+            shp.line.width = Pt(1.5)
+            if ms.get("label"):
+                lbl_w = max(46, len(ms["label"]) * 14 + 12)
+                lbl_x = max(grid_x + 4, min(grid_x + grid_w - lbl_w - 4, mx - lbl_w / 2.0))
+                text(s, ms["label"], lbl_x, ry + 1, lbl_w, 20, size=14.0, color=C["navy"], bold=True, align="center", vertical_alignment="middle", warn_overflow=False, auto_fit=True)
+    bars_shps = list(s.shapes)[b_bars:]
+
+    # Bottom Legend Strip
+    leg_items = legend or [("原型与开发", "blue"), ("上线微迭代", "navy"), ("验收与转化", "success"), ("关键里程碑", "cyan")]
+    lx = 82
+    for lbl, col_key in leg_items[:5]:
+        chex = bar_colors.get(col_key, _resolve_color(col_key, C["blue"]))
+        if col_key == "cyan" and "里程碑" in lbl:
+            dm = s.shapes.add_shape(MSO_SHAPE.DIAMOND, px(lx), px(600), px(14), px(14))
+            dm.shadow.inherit = False
+            dm.fill.solid()
+            dm.fill.fore_color.rgb = rgb(chex)
+            dm.line.color.rgb = rgb(C["navy"])
+            dm.line.width = Pt(1.2)
+        else:
+            rect(s, lx, 601, 18, 12, chex, "none", 3)
+        tw = max(84, len(lbl) * 15 + 14)
+        text(s, lbl, lx + 24, 595, tw, 24, size=14.0, color=C["muted"], vertical_alignment="middle", warn_overflow=False)
+        lx += tw + 34
+
+    foot(s, takeaway)
+    apply_entrance_beats(
+        s,
+        [
+            {"shapes": frame_shps, "effect": "fade", "trigger": "auto"},
+            {"shapes": bars_shps, "effect": "wipe", "direction": "left", "trigger": "click", "stagger_ms": 180},
+        ],
+        mode=motion,
+        transition="fade",
+    )
+    return s
+
+
+def build_comparison_matrix_slide(
+    prs: Presentation,
+    *,
+    slide_num: int,
+    total: int,
+    title: str,
+    sub: str,
+    options: list[dict[str, Any]],
+    criteria: list[dict[str, Any]],
+    takeaway: str,
+    criteria_title: str = "评估维度",
+    verdict: str = "",
+    section: str = "COMPARISON",
+    notes: str = "",
+    footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
+):
+    """Technical Option / Architecture Selection Matrix with highlighted recommended column & semantic status badges.
+
+    Each criterion's `values` item is either `(status, text)` where status in `("ok", "warn", "no", "info")`
+    or a plain string.
+    """
+    s = add_blank_slide(prs)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left, motion=motion)
+
+    opts = options[:5]
+    crits = criteria[:6]
+    n_opt = max(1, len(opts))
+    n_crit = max(1, len(crits))
+
+    crit_x, crit_w = 64, 206
+    opt_start_x, gap_x = 280, 10
+    opt_w = (1216 - opt_start_x - gap_x * (n_opt - 1)) / n_opt
+
+    board_top = 194
+    header_h = 68
+    verdict_h = 46 if verdict else 0
+    board_bottom = 632 - (verdict_h + 10 if verdict else 0)
+    rows_top = board_top + header_h + 8
+    row_gap = 6
+    row_h = (board_bottom - rows_top - row_gap * (n_crit - 1)) / n_crit
+
+    status_styles = {
+        "ok": ("✓", C["successBg"], C["successText"], C["ink"], True),
+        "warn": ("▲", C["warningBg"], C["warningText"], C["ink"], False),
+        "no": ("✕", C["dangerBg"], C["dangerText"], C["muted"], False),
+        "info": ("●", C["accentBg"], C["blue"], C["ink"], False),
+    }
+
+    b_base = len(s.shapes)
+    # Top-left criteria header
+    panel(s, crit_x, board_top, crit_w, header_h, C["navy"], "none", 10)
+    text(s, criteria_title, crit_x + 12, board_top, crit_w - 24, header_h, size=17.5, color=C["white"], bold=True, align="center", vertical_alignment="middle")
+
+    # Criteria row headers
+    for ri, cr in enumerate(crits):
+        ry = rows_top + ri * (row_h + row_gap)
+        panel(s, crit_x, ry, crit_w, row_h, C["pale"], C["rule"], 8)
+        rect(s, crit_x, ry, 4, row_h, C["blue"])
+        text(s, cr["name"], crit_x + 14, ry, crit_w - 20, row_h, size=15.5, color=C["navy"], bold=True, vertical_alignment="middle", auto_fit=True)
+
+    # Non-recommended option columns in Beat 1
+    def _draw_option_col(oi: int, opt: dict[str, Any]) -> None:
+        ox = opt_start_x + oi * (opt_w + gap_x)
+        is_rec = bool(opt.get("recommended", False))
+        # Outer column backdrop for recommended column
+        if is_rec:
+            panel(s, ox - 3, board_top - 3, opt_w + 6, (board_bottom - board_top) + 6, "#e8f2fc", C["blue"], 12, 2.0)
+
+        # Header box
+        hdr_bg = C["navy"] if is_rec else C["pale"]
+        hdr_bd = "none" if is_rec else C["rule"]
+        panel(s, ox, board_top, opt_w, header_h, hdr_bg, hdr_bd, 10)
+        rect(s, ox, board_top, opt_w, 4, C["cyan"] if is_rec else C["controlBorder"])
+        tag = opt.get("tag", "★ 推荐方案" if is_rec else "对比方案")
+        badge(s, ox + 12, board_top + 10, min(opt_w - 24, 136), 22, tag, C["cyan"] if is_rec else C["white"], C["navy"] if is_rec else C["muted"], 13.5)
+        text(s, opt["name"], ox + 12, board_top + 36, opt_w - 24, 26, size=17.0, color=C["white"] if is_rec else C["navy"], bold=True, vertical_alignment="middle", auto_fit=True)
+
+        # Cells
+        for ri, cr in enumerate(crits):
+            ry = rows_top + ri * (row_h + row_gap)
+            vals = cr.get("values", [])
+            raw_v = vals[oi] if oi < len(vals) else ""
+            if isinstance(raw_v, (tuple, list)) and len(raw_v) >= 2:
+                st_key, val_txt = str(raw_v[0]).lower(), str(raw_v[1])
+            else:
+                st_key, val_txt = "info", str(raw_v)
+            sym, pill_bg, pill_fg, txt_col, txt_bold = status_styles.get(st_key, status_styles["info"])
+            cell_bg = C["white"] if (is_rec or ri % 2 == 0) else "#f7fafe"
+            cell_bd = C["blue"] if is_rec else C["rule"]
+            panel(s, ox, ry, opt_w, row_h, cell_bg, cell_bd, 8, 1.0 if not is_rec else 1.2)
+            # Semantic status pill dot
+            pill_sz = 24
+            rect(s, ox + 10, ry + (row_h - pill_sz) / 2.0, pill_sz, pill_sz, pill_bg, "none", 6)
+            text(s, sym, ox + 10, ry + (row_h - pill_sz) / 2.0, pill_sz, pill_sz, size=14.0, color=pill_fg, bold=True, align="center", vertical_alignment="middle", warn_overflow=False, allow_small=True)
+            text(s, val_txt, ox + 42, ry + 2, opt_w - 50, row_h - 4, size=14.2, color=C["navy"] if (is_rec and st_key == "ok") else txt_col, bold=(txt_bold or is_rec), vertical_alignment="middle", auto_fit=True)
+
+    rec_indices = [oi for oi, o in enumerate(opts) if o.get("recommended")]
+    for oi, opt in enumerate(opts):
+        if oi not in rec_indices:
+            _draw_option_col(oi, opt)
+    base_shps = list(s.shapes)[b_base:]
+
+    # Beat 2 (click in hybrid): Recommended column + bottom dark verdict bar
+    b_rec = len(s.shapes)
+    for oi in rec_indices:
+        _draw_option_col(oi, opts[oi])
+    if verdict:
+        vy = board_bottom + 10
+        panel(s, 64, vy, 1152, verdict_h, C["navy"], "none", 10)
+        rect(s, 64, vy, 6, verdict_h, C["cyan"])
+        badge(s, 82, vy + 10, 128, 26, "综合选型结论", C["cyan"], C["navy"], 13.8)
+        text(s, verdict, 222, vy, 980, verdict_h, size=15.2, color=C["white"], bold=True, vertical_alignment="middle", auto_fit=True)
+    rec_shps = list(s.shapes)[b_rec:]
+
+    foot(s, takeaway)
+    beats = [{"shapes": base_shps, "effect": "fade", "trigger": "auto"}]
+    if rec_shps:
+        beats.append({"shapes": rec_shps, "effect": "float_up", "trigger": "click", "stagger_ms": 180})
+    apply_entrance_beats(s, beats, mode=motion, transition="fade")
+    return s
+
+
+def build_flow_diagram_slide(
+    prs: Presentation,
+    *,
+    slide_num: int,
+    total: int,
+    title: str,
+    sub: str,
+    stages: list[dict[str, Any]],
+    takeaway: str,
+    feedback_label: str = "",
+    section: str = "WORKFLOW",
+    notes: str = "",
+    footer_left: str = DEFAULT_FOOTER,
+    motion: str | None = None,
+):
+    """Native Editable Multi-Stage Engineering / Pipeline Flow Diagram (3–5 stages, 1–3 stacked nodes each,
+    auto-routed native chevron connectors, and optional bottom closed-loop feedback bar).
+    """
+    s = add_blank_slide(prs)
+    style_slide(s, slide_num=slide_num, total=total, section=section, title=title, sub=sub, notes=notes, footer_left=footer_left, motion=motion)
+
+    stgs = stages[:5]
+    n_s = max(1, len(stgs))
+    arrow_w = 28
+    stage_w = (1152 - arrow_w * (n_s - 1)) / n_s
+    stage_top = 194
+    fb_h = 44 if feedback_label else 0
+    stage_h = 438 - (fb_h + 12 if feedback_label else 0)
+
+    stage_shape_groups: list[list[Any]] = []
+    for si, stg in enumerate(stgs):
+        b0 = len(s.shapes)
+        sx = 64 + si * (stage_w + arrow_w)
+        is_dark = bool(stg.get("dark", False))
+        accent = _resolve_color(stg.get("accent"), C["cyan"] if is_dark else C["blue"])
+
+        panel(s, sx, stage_top, stage_w, stage_h, C["navy"] if is_dark else C["pale"], "none" if is_dark else C["rule"], 12)
+        rect(s, sx, stage_top, stage_w, 5, accent)
+
+        b_txt = stg.get("badge", f"STAGE 0{si + 1}")
+        badge(s, sx + 14, stage_top + 14, min(stage_w - 28, 152), 24, b_txt, C["cyan"] if is_dark else C["navy"], C["navy"] if is_dark else C["white"], 13.5)
+        text(s, stg["title"], sx + 14, stage_top + 42, stage_w - 28, 28, size=17.5, color=C["white"] if is_dark else C["navy"], bold=True, auto_fit=True)
+
+        nodes = stg.get("nodes", [])[:3]
+        n_n = max(1, len(nodes))
+        node_top = stage_top + 78
+        node_gap = 12
+        node_h = (stage_top + stage_h - 14 - node_top - node_gap * (n_n - 1)) / n_n
+        for ni, nd in enumerate(nodes):
+            ny = node_top + ni * (node_h + node_gap)
+            n_acc = _resolve_color(nd.get("accent"), C["cyan"] if is_dark else C["blue"])
+            n_bg = C["darkCard"] if is_dark else C["white"]
+            n_bd = C["darkRule"] if is_dark else C["rule"]
+            panel(s, sx + 12, ny, stage_w - 24, node_h, n_bg, n_bd, 9)
+            rect(s, sx + 12, ny, 4, node_h, n_acc)
+
+            ic_sz = 30
+            if nd.get("icon"):
+                icon_tile(s, load_icon(nd["icon"], n_acc), sx + 22, ny + 10, ic_sz, "#17294d" if is_dark else C["pale"], n_bd, 7)
+                hx, hw = sx + 60, stage_w - 78
+            else:
+                hx, hw = sx + 24, stage_w - 42
+            text(s, nd["title"], hx, ny + 10, hw, 28, size=15.5, color=C["white"] if is_dark else C["navy"], bold=True, vertical_alignment="middle", auto_fit=True)
+            if nd.get("desc"):
+                text(s, nd["desc"], sx + 24, ny + 44, stage_w - 42, max(36, node_h - 52), size=14.0, color=C["cool"] if is_dark else C["muted"], line_spacing=1.18, auto_fit=True)
+
+        # Native right-arrow connector into next stage
+        if si < n_s - 1:
+            ax = sx + stage_w + 5
+            ay = stage_top + stage_h / 2.0 - 11
+            arr = s.shapes.add_shape(MSO_SHAPE.RIGHT_ARROW, px(ax), px(ay), px(arrow_w - 10), px(22))
+            arr.shadow.inherit = False
+            arr.fill.solid()
+            arr.fill.fore_color.rgb = rgb(C["blue"])
+            arr.line.fill.background()
+
+        stage_shape_groups.append(list(s.shapes)[b0:])
+
+    # Optional bottom closed-loop feedback bar
+    fb_shps: list[Any] = []
+    if feedback_label:
+        b_fb = len(s.shapes)
+        fy = stage_top + stage_h + 12
+        rect(s, 64, fy, 1152, fb_h, C["accentBg"], C["blue"], radius=10, line_width=1.4, line_style="dashed")
+        badge(s, 80, fy + 9, 126, 26, "↺ 闭环反馈", C["navy"], C["white"], 13.8)
+        text(s, feedback_label, 218, fy, 980, fb_h, size=14.8, color=C["navy"], bold=True, vertical_alignment="middle", auto_fit=True)
+        fb_shps = list(s.shapes)[b_fb:]
+
+    foot(s, takeaway)
+    # Keep total click beats <= 3 even for 5-stage flows
+    beats: list[dict[str, Any]] = []
+    if n_s <= 3:
+        for si, shps in enumerate(stage_shape_groups):
+            beats.append({"shapes": shps, "effect": "fade" if si == 0 else "wipe", "direction": "left", "trigger": "auto" if si == 0 else "click", "stagger_ms": 150})
+    else:
+        mid = n_s // 2
+        beats.append({"shapes": stage_shape_groups[0], "effect": "fade", "trigger": "auto"})
+        mid_shps = [shp for grp in stage_shape_groups[1:mid + 1] for shp in grp]
+        tail_shps = [shp for grp in stage_shape_groups[mid + 1:] for shp in grp]
+        beats.append({"shapes": mid_shps, "effect": "wipe", "direction": "left", "trigger": "click", "stagger_ms": 160})
+        beats.append({"shapes": tail_shps + fb_shps, "effect": "float_up", "trigger": "click", "stagger_ms": 160})
+        fb_shps = []
+    if fb_shps:
+        beats[-1]["shapes"] = beats[-1]["shapes"] + fb_shps
+
     apply_entrance_beats(s, beats, mode=motion, transition="fade")
     return s
 
